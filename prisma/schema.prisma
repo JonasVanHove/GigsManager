@@ -211,6 +211,7 @@ model User {
   webhooks         Webhook[]               @relation("UserWebhooks")
   songs            songs[]
   notes            PhotoNote[]
+  apiTokens        ApiToken[]
 }
 
 model PhotoNote {
@@ -633,4 +634,26 @@ model tags {
   name      String
   userId    String
   createdAt DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+/// API tokens issued by a superadmin so a user (or their tooling) can call the
+/// REST API without a Supabase session. Only the SHA-256 hash is stored — the
+/// plaintext token is shown once, in the response that creates it, so a
+/// database leak cannot be replayed.
+model ApiToken {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Human label chosen by the superadmin ("Backup script", "Mobile app").
+  label      String
+  /// First characters of the plaintext token, for display and identification.
+  prefix     String
+  /// SHA-256 hex of the full token. The plaintext is never stored.
+  tokenHash  String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+
+  @@index([userId])
 }

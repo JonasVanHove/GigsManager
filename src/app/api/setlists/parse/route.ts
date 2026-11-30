@@ -16,6 +16,7 @@ import {
 } from "@/lib/ai-setlist-import";
 import { extractTextLocally, isVisionModelUnavailable } from "@/lib/local-ocr";
 import { getUserIdFromHeader, getOrCreateUser } from "@/lib/auth-helpers";
+import { isApiToken, resolveApiTokenUser } from "@/lib/api-tokens";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { parseSongMetaFromNotes } from "@/lib/song-meta";
 
@@ -135,11 +136,17 @@ Rules:
 /**
  * Resolves the internal user id from the Supabase JWT. */
 async function resolveUserId(request: NextRequest): Promise<string | null> {
-  const fallback = getUserIdFromHeader(request);
-  if (!fallback) return null;
-
   const authHeader = request.headers.get("Authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+
+  // API tokens resolve straight to the internal user — no JWT involved.
+  if (isApiToken(token)) {
+    const apiUser = await resolveApiTokenUser(token);
+    return apiUser?.id ?? null;
+  }
+
+  const fallback = getUserIdFromHeader(request);
+  if (!fallback) return null;
   if (!token) return fallback;
 
   try {

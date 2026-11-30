@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getUserIdFromHeader } from "@/lib/auth-helpers";
+import { getUserIdFromRequest } from "@/lib/auth-helpers";
 
 async function resolveValidBandIds(userId: string, bandIds: unknown): Promise<string[] | null> {
   if (bandIds === undefined) return null;
@@ -31,7 +31,7 @@ async function resolveValidBandIds(userId: string, bandIds: unknown): Promise<st
 // GET: list songs for user with optional attachments
 export async function GET(request: NextRequest) {
   try {
-    const userId = await getUserIdFromHeader(request);
+    const userId = await getUserIdFromRequest(request);
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const user = await prisma.user.findUnique({ where: { supabaseId: userId }, select: { id: true } });
@@ -40,23 +40,45 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const includeAttachments = searchParams.get("includeAttachments") === "true";
 
-    const songs = await prisma.$queryRaw<Array<any>>(Prisma.sql`
-      SELECT id, title, notes, date, "userId", "createdAt", "updatedAt"
-      FROM songs
-      WHERE "userId" = ${user.id} AND "deletedAt" IS NULL
-      ORDER BY date DESC
-    `);
+    // Songs, tags, bands and (optionally) attachments are independent reads —
+    // issue them in one round instead of four sequential round-trips.
+    const [songs, tags, bands, attachments] = await Promise.all([
+      prisma.$queryRaw<Array<any>>(Prisma.sql`
+        SELECT id, title, notes, date, "userId", "createdAt", "updatedAt"
+        FROM songs
+        WHERE "userId" = ${user.id} AND "deletedAt" IS NULL
+        ORDER BY date DESC
+      `),
+      prisma.$queryRaw<Array<any>>(Prisma.sql`
+        SELECT t.id, t.name, st."songId"
+        FROM tags t
+        INNER JOIN song_tags st ON st."tagId" = t.id
+        INNER JOIN songs s ON s.id = st."songId"
+        WHERE s."userId" = ${user.id}
+        ORDER BY t.name ASC
+      `),
+      prisma.$queryRaw<Array<any>>(Prisma.sql`
+        SELECT b.id, b.name, sb."songId"
+        FROM bands b
+        INNER JOIN song_bands sb ON sb."bandId" = b.id
+        INNER JOIN songs s ON s.id = sb."songId"
+        WHERE s."userId" = ${user.id}
+        ORDER BY b.name ASC
+      `),
+      includeAttachments
+        ? prisma.$queryRaw<Array<any>>(Prisma.sql`
+            SELECT sa.id, sa.storage_path AS "storagePath", sa.public_url AS "publicUrl", sa.content_type AS "contentType", sa.caption, sa."order", sa.roles, sa."songId"
+            FROM song_attachments sa
+            INNER JOIN songs s ON s.id = sa."songId"
+            WHERE s."userId" = ${user.id} AND sa."deletedAt" IS NULL
+            ORDER BY sa."order" ASC
+          `)
+        : Promise.resolve([] as Array<any>),
+    ]);
 
-    let attachmentsBySong = new Map<string, any[]>();
+    const attachmentsBySong = new Map<string, any[]>();
     if (includeAttachments) {
       console.log('[DEBUG] Fetching attachments for user:', user.id);
-      const attachments = await prisma.$queryRaw<Array<any>>(Prisma.sql`
-        SELECT sa.id, sa.storage_path AS "storagePath", sa.public_url AS "publicUrl", sa.content_type AS "contentType", sa.caption, sa."order", sa.roles, sa."songId"
-        FROM song_attachments sa
-        INNER JOIN songs s ON s.id = sa."songId"
-        WHERE s."userId" = ${user.id} AND sa."deletedAt" IS NULL
-        ORDER BY sa."order" ASC
-      `);
       console.log('[DEBUG] Raw attachments from DB:', attachments.length, attachments);
 
       for (const a of attachments) {
@@ -66,26 +88,6 @@ export async function GET(request: NextRequest) {
       }
       console.log('[DEBUG] Attachments by song map:', Object.fromEntries(attachmentsBySong));
     }
-
-    // tags
-    const tags = await prisma.$queryRaw<Array<any>>(Prisma.sql`
-      SELECT t.id, t.name, st."songId"
-      FROM tags t
-      INNER JOIN song_tags st ON st."tagId" = t.id
-      INNER JOIN songs s ON s.id = st."songId"
-      WHERE s."userId" = ${user.id}
-      ORDER BY t.name ASC
-    `);
-
-    // bands
-    const bands = await prisma.$queryRaw<Array<any>>(Prisma.sql`
-      SELECT b.id, b.name, sb."songId"
-      FROM bands b
-      INNER JOIN song_bands sb ON sb."bandId" = b.id
-      INNER JOIN songs s ON s.id = sb."songId"
-      WHERE s."userId" = ${user.id}
-      ORDER BY b.name ASC
-    `);
 
     const tagsBySong = new Map<string, any[]>();
     for (const t of tags) {
@@ -118,7 +120,7 @@ export async function GET(request: NextRequest) {
 // POST: create song with attachments metadata (attachments handled client-side)
 export async function POST(request: NextRequest) {
   try {
-    const userId = await getUserIdFromHeader(request);
+    const userId = await getUserIdFromRequest(request);
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await request.json();
@@ -192,7 +194,7 @@ export async function POST(request: NextRequest) {
 // PATCH: update song metadata and attachments (replace attachments list)
 export async function PATCH(request: NextRequest) {
   try {
-    const userId = await getUserIdFromHeader(request);
+    const userId = await getUserIdFromRequest(request);
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { searchParams } = new URL(request.url);
@@ -286,7 +288,7 @@ export async function PATCH(request: NextRequest) {
 // DELETE: delete song and attachments
 export async function DELETE(request: NextRequest) {
   try {
-    const userId = await getUserIdFromHeader(request);
+    const userId = await getUserIdFromRequest(request);
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { searchParams } = new URL(request.url);

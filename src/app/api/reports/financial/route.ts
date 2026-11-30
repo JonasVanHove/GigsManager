@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getUserIdFromHeader } from "@/lib/auth-helpers";
+import { getUserIdFromRequest } from "@/lib/auth-helpers";
 import { calculateGigFinancials } from "@/lib/calculations";
 import { getCacheEntry, getCacheKey, setCacheEntry, getApiCacheHeaders } from "@/lib/cache";
 import { measureAsync, recordMetric } from "@/lib/performance-metrics";
@@ -8,7 +8,7 @@ import { measureAsync, recordMetric } from "@/lib/performance-metrics";
 // GET /api/reports/financial - Generate comprehensive financial report
 export async function GET(req: NextRequest) {
   try {
-    const supabaseUserId = await getUserIdFromHeader(req);
+    const supabaseUserId = await getUserIdFromRequest(req);
 
     if (!supabaseUserId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

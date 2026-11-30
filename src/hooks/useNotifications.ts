@@ -35,7 +35,11 @@ export function useNotifications(pollMs = 60_000) {
 
   useEffect(() => {
     void load();
-    const timer = setInterval(() => void load(), pollMs);
+    // Skip polls while the tab is hidden — the bell only needs to be roughly
+    // current, and a background tab should not keep hitting the API.
+    const timer = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) void load();
+    }, pollMs);
     return () => clearInterval(timer);
   }, [load, pollMs]);
 

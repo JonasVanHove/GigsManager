@@ -6,6 +6,7 @@
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "./supabase-admin";
 import { getOrCreateUser } from "./auth-helpers";
+import { isApiToken, resolveApiTokenUser } from "./api-tokens";
 
 export function getBearerToken(request: NextRequest): string | null {
   const auth =
@@ -41,6 +42,15 @@ export type AuthResult =
 export async function validateTokenAndGetUser(
   token: string
 ): Promise<AuthResult> {
+  // Superadmin-issued API tokens (`gm_...`) resolve straight to their owner.
+  if (isApiToken(token)) {
+    const apiUser = await resolveApiTokenUser(token);
+    if (!apiUser) {
+      return { error: "Invalid token", status: 401 };
+    }
+    return { user: apiUser };
+  }
+
   // First, try to decode JWT locally to get user info
   const jwtPayload = decodeJWT(token);
   if (jwtPayload && jwtPayload.sub) {

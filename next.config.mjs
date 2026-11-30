@@ -114,7 +114,15 @@ const nextConfig = {
         "./node_modules/prisma/**/*",
       ],
     },
-    optimizePackageImports: ["lodash-es"],
+    // Barrel-file packages: lets Next rewrite `import { x } from "pkg"` to
+    // direct module imports so unused exports never reach the client bundle.
+    optimizePackageImports: [
+      "lodash-es",
+      "date-fns",
+      "react-i18next",
+      "i18next",
+      "@supabase/supabase-js",
+    ],
     // Dynamic page size for better performance
     ppr: false, // Partial prerendering (consider enabling for specific routes)
 

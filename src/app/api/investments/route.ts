@@ -1,7 +1,7 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getUserIdFromHeader } from "@/lib/auth-helpers";
+import { getUserIdFromRequest } from "@/lib/auth-helpers";
 import { getErrorStatusCode, formatErrorResponse } from "@/lib/error-detection";
 
 function uniqueContributorIds(value: unknown): string[] {
@@ -18,7 +18,7 @@ function uniqueContributorIds(value: unknown): string[] {
 // GET: Fetch all investments for the current user
 export async function GET(request: NextRequest) {
   try {
-    const userId = await getUserIdFromHeader(request);
+    const userId = await getUserIdFromRequest(request);
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -32,51 +32,54 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    const investments = await prisma.$queryRaw<
-      Array<{
-        id: string;
-        amount: number;
-        sharedWithMusician: boolean;
-        description: string | null;
-        date: Date;
-        userId: string;
-        createdAt: Date;
-        updatedAt: Date;
-      }>
-    >(Prisma.sql`
-      SELECT
-        id,
-        amount,
-        "sharedWithMusician",
-        description,
-        date,
-        "userId",
-        "createdAt",
-        "updatedAt"
-      FROM "Investment"
-      WHERE "userId" = ${user.id}
-      ORDER BY date DESC
-    `);
-
-    const contributorRows = await prisma.$queryRaw<
-      Array<{
-        id: string;
-        investmentId: string;
-        bandMemberId: string;
-        bandMemberName: string;
-      }>
-    >(Prisma.sql`
-      SELECT
-        ic.id,
-        ic."investmentId" AS "investmentId",
-        ic."bandMemberId" AS "bandMemberId",
-        bm.name AS "bandMemberName"
-      FROM "InvestmentContributor" ic
-      INNER JOIN "Investment" i ON i.id = ic."investmentId"
-      INNER JOIN "BandMember" bm ON bm.id = ic."bandMemberId"
-      WHERE i."userId" = ${user.id}
-      ORDER BY ic."createdAt" ASC
-    `);
+    // Investments and their contributors are independent reads — fetch both
+    // in the same round.
+    const [investments, contributorRows] = await Promise.all([
+      prisma.$queryRaw<
+        Array<{
+          id: string;
+          amount: number;
+          sharedWithMusician: boolean;
+          description: string | null;
+          date: Date;
+          userId: string;
+          createdAt: Date;
+          updatedAt: Date;
+        }>
+      >(Prisma.sql`
+        SELECT
+          id,
+          amount,
+          "sharedWithMusician",
+          description,
+          date,
+          "userId",
+          "createdAt",
+          "updatedAt"
+        FROM "Investment"
+        WHERE "userId" = ${user.id}
+        ORDER BY date DESC
+      `),
+      prisma.$queryRaw<
+        Array<{
+          id: string;
+          investmentId: string;
+          bandMemberId: string;
+          bandMemberName: string;
+        }>
+      >(Prisma.sql`
+        SELECT
+          ic.id,
+          ic."investmentId" AS "investmentId",
+          ic."bandMemberId" AS "bandMemberId",
+          bm.name AS "bandMemberName"
+        FROM "InvestmentContributor" ic
+        INNER JOIN "Investment" i ON i.id = ic."investmentId"
+        INNER JOIN "BandMember" bm ON bm.id = ic."bandMemberId"
+        WHERE i."userId" = ${user.id}
+        ORDER BY ic."createdAt" ASC
+      `),
+    ]);
 
     const contributorsByInvestmentId = new Map<string, Array<{
       id: string;
@@ -114,7 +117,7 @@ export async function GET(request: NextRequest) {
 // POST: Create a new investment
 export async function POST(request: NextRequest) {
   try {
-    const userId = await getUserIdFromHeader(request);
+    const userId = await getUserIdFromRequest(request);
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -223,7 +226,7 @@ export async function POST(request: NextRequest) {
 // PATCH: Update an existing investment
 export async function PATCH(request: NextRequest) {
   try {
-    const userId = await getUserIdFromHeader(request);
+    const userId = await getUserIdFromRequest(request);
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -340,7 +343,7 @@ export async function PATCH(request: NextRequest) {
 // DELETE: Delete an investment by ID
 export async function DELETE(request: NextRequest) {
   try {
-    const userId = await getUserIdFromHeader(request);
+    const userId = await getUserIdFromRequest(request);
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

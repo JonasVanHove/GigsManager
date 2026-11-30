@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { userUpsert, claimUnclaimedMembersForUser } = vi.hoisted(() => ({
+const { userUpsert, userFindUnique, claimUnclaimedMembersForUser } = vi.hoisted(() => ({
   userUpsert: vi.fn(),
+  userFindUnique: vi.fn(),
   claimUnclaimedMembersForUser: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
-  prisma: { user: { upsert: userUpsert } },
+  prisma: { user: { upsert: userUpsert, findUnique: userFindUnique } },
 }));
 vi.mock("@/lib/band-invites", () => ({
   claimUnclaimedMembersForUser,
@@ -23,6 +24,8 @@ describe("getOrCreateUser", () => {
       email: "user@example.com",
       name: "User",
     });
+    // No existing row: both concurrent calls take the upsert path.
+    userFindUnique.mockResolvedValue(null);
   });
 
   it("uses one atomic upsert for concurrent first requests", async () => {

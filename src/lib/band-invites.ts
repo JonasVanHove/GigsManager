@@ -64,12 +64,26 @@ export async function claimMemberForUser(
  * after registration. Failures are swallowed by the caller — a failed claim
  * must never block someone from signing in.
  */
+// claimUnclaimedMembersForUser runs inside getOrCreateUser, i.e. on EVERY
+// authenticated API request. The unclaimed-member scan is almost always empty,
+// so remember a clean scan per user+email for a short window instead of paying
+// a bandMember.findMany on every single request. A member invited during the
+// window is claimed on the next request after expiry at the latest.
+const CLAIM_CHECK_TTL_MS = 60_000;
+const claimCheckCache = new Map<string, number>();
+
 export async function claimUnclaimedMembersForUser(
   userId: string,
   email: string
 ): Promise<number> {
   const normalized = normalizeEmail(email);
   if (!normalized) return 0;
+
+  const cacheKey = `${userId}:${normalized}`;
+  const lastCheck = claimCheckCache.get(cacheKey);
+  if (lastCheck !== undefined && Date.now() - lastCheck < CLAIM_CHECK_TTL_MS) {
+    return 0;
+  }
 
   try {
     const unclaimed = await prisma.bandMember.findMany({
@@ -81,6 +95,7 @@ export async function claimUnclaimedMembersForUser(
       const result = await claimMemberForUser(member.id, userId, normalized);
       if (result) claimed++;
     }
+    claimCheckCache.set(cacheKey, Date.now());
     if (claimed > 0) {
       console.log(`[band-invites] Claimed ${claimed} band member(s) for user on sign-in`);
     }

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const findUserMock = vi.fn();
 const findGigsMock = vi.fn();
 const getUserIdFromHeaderMock = vi.fn();
+const getUserIdFromRequestMock = vi.fn();
 const getCacheEntryMock = vi.fn();
 const setCacheEntryMock = vi.fn();
 const recordMetricMock = vi.fn();
@@ -20,6 +21,7 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/auth-helpers", () => ({
   getUserIdFromHeader: getUserIdFromHeaderMock,
+  getUserIdFromRequest: getUserIdFromRequestMock,
 }));
 
 vi.mock("@/lib/calculations", () => ({
@@ -46,6 +48,7 @@ describe("GET /api/reports/financial", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getUserIdFromHeaderMock.mockResolvedValue("supabase-user-1");
+    getUserIdFromRequestMock.mockResolvedValue("supabase-user-1");
     findUserMock.mockResolvedValue({ id: "internal-user-42" });
     getCacheEntryMock.mockReturnValue(null);
     findGigsMock.mockResolvedValue([

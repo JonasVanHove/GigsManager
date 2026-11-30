@@ -13,6 +13,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getBandAccess } from "@/lib/band-access";
+import { isApiToken, resolveApiTokenUser } from "@/lib/api-tokens";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -182,6 +183,21 @@ async function requireAuth(
     return { type: "error", status: 401, message: "Missing authorization token" };
   }
 
+  // Superadmin-issued API tokens (`gm_...`) authenticate directly as their
+  // owning user — no Supabase round-trip needed.
+  if (isApiToken(token)) {
+    try {
+      const apiUser = await resolveApiTokenUser(token);
+      if (!apiUser) {
+        return { type: "error", status: 401, message: "Invalid token" };
+      }
+      return { type: "success", userId: apiUser.id };
+    } catch (err) {
+      console.error("[Gigs Auth] API token resolution failed:", err);
+      return { type: "error", status: 401, message: "Invalid token" };
+    }
+  }
+
   try {
     // Authenticate through Supabase before resolving the application user.
     console.log("[Gigs Auth] JWT decode failed, trying Supabase...");
@@ -248,10 +264,12 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // 2. Safe imports
-    const prisma = await safeImportPrisma();
-    const supabaseAdmin = await safeImportSupabaseAdmin();
-    const getOrCreateUser = await safeImportGetOrCreateUser();
+    // 2. Safe imports (parallel — the modules are independent)
+    const [prisma, supabaseAdmin, getOrCreateUser] = await Promise.all([
+      safeImportPrisma(),
+      safeImportSupabaseAdmin(),
+      safeImportGetOrCreateUser(),
+    ]);
 
     if (!prisma || !supabaseAdmin || !getOrCreateUser) {
       console.error("[GET /api/gigs] Failed to import modules");
@@ -309,17 +327,23 @@ export async function GET(request: NextRequest) {
     try {
       console.log("[GET /api/gigs] Executing query with:", { userId, take, skip });
       
-      // First fetch all bands for this user to enable name-based matching
-      const allBands = await prisma.bands.findMany({
-        where: { userId },
-        select: { id: true, name: true, color: true, chatType: true, chatUrl: true },
-      });
-
-      // Gigs the user plays on, resolved through their own BandMember rows.
-      // Imported dynamically to match this file's safe-import style.
+      // All independent lookups in one round: the viewer's own bands (for the
+      // name-based fallback below), gigs shared through band membership, and
+      // per-band edit permissions.
       const sharing = await import("@/lib/band-sharing");
-      const sharedGigIds = await sharing.findSharedGigIds(userId);
-      const editPermissions = await sharing.getBandEditPermissions(userId);
+      const [allBands, sharedGigIds, editPermissions] = await Promise.all([
+        // First fetch all bands for this user to enable name-based matching
+        prisma.bands.findMany({
+          where: { userId },
+          select: { id: true, name: true, color: true, chatType: true, chatUrl: true },
+        }),
+        // Gigs the user plays on, resolved through their own BandMember rows.
+        sharing.findSharedGigIds(userId),
+        sharing.getBandEditPermissions(userId),
+      ]);
+      const bandByName = new Map(
+        allBands.map((band) => [band.name.toLowerCase(), band])
+      );
 
       // Owner OR participant. Empty shared set keeps the previous single-clause
       // shape so the common case does not change query plans.
@@ -332,37 +356,37 @@ export async function GET(request: NextRequest) {
         "GET /api/gigs [DB QUERY]",
         async () => {
           console.log("[GET /api/gigs] Starting findMany...");
-          const gigs = await prisma.gig.findMany({
-            where: visibilityFilter,
-            orderBy: { date: "desc" },
-            take,
-            skip,
-            include: {
-              band: {
-                select: {
-                  id: true,
-                  name: true,
-                  color: true,
-                  chatType: true,
-                  chatUrl: true,
+          // Page and total are independent — run them in the same round.
+          const [gigs, count] = await Promise.all([
+            prisma.gig.findMany({
+              where: visibilityFilter,
+              orderBy: { date: "desc" },
+              take,
+              skip,
+              include: {
+                band: {
+                  select: {
+                    id: true,
+                    name: true,
+                    color: true,
+                    chatType: true,
+                    chatUrl: true,
+                  },
                 },
               },
-            },
-          });
-          console.log("[GET /api/gigs] findMany returned", gigs.length, "gigs");
-          
+            }),
+            prisma.gig.count({ where: visibilityFilter }),
+          ]);
+          console.log("[GET /api/gigs] findMany returned", gigs.length, "gigs; count:", count);
+
           // Fallback: match band by name if bandId is not set, then strip the
           // fields this viewer is not allowed to see.
           const gigsWithBandFallback = gigs.map((gig) => {
-            const enriched =
+            const matchedBand =
               !gig.band && gig.performers
-                ? (() => {
-                    const matchedBand = allBands.find(
-                      (band) => band.name.toLowerCase() === gig.performers.trim().toLowerCase()
-                    );
-                    return matchedBand ? { ...gig, band: matchedBand } : gig;
-                  })()
-                : gig;
+                ? bandByName.get(gig.performers.trim().toLowerCase())
+                : undefined;
+            const enriched = matchedBand ? { ...gig, band: matchedBand } : gig;
 
             return sharing.redactGigForBandmate(enriched, {
               isOwner: gig.userId === userId,
@@ -373,11 +397,7 @@ export async function GET(request: NextRequest) {
               ),
             });
           });
-          
-          console.log("[GET /api/gigs] Starting count...");
-          const count = await prisma.gig.count({ where: visibilityFilter });
-          console.log("[GET /api/gigs] count returned:", count);
-          
+
           return [gigsWithBandFallback, count];
         },
         { endpoint: "/api/gigs", userId, metadata: { take, skip } }
@@ -537,10 +557,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
     }
 
-    // 2. Safe imports
-    const prisma = await safeImportPrisma();
-    const supabaseAdmin = await safeImportSupabaseAdmin();
-    const getOrCreateUser = await safeImportGetOrCreateUser();
+    // 2. Safe imports (parallel — the modules are independent)
+    const [prisma, supabaseAdmin, getOrCreateUser] = await Promise.all([
+      safeImportPrisma(),
+      safeImportSupabaseAdmin(),
+      safeImportGetOrCreateUser(),
+    ]);
 
     if (!prisma || !supabaseAdmin || !getOrCreateUser) {
       console.error("[POST /api/gigs] Failed to import modules");

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOrCreateUser } from "@/lib/auth-helpers";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { isApiToken, resolveApiTokenUser } from "@/lib/api-tokens";
 
 export async function requireAuthUser(request: NextRequest) {
   const authHeader = request.headers.get("Authorization");
@@ -12,6 +13,18 @@ export async function requireAuthUser(request: NextRequest) {
   }
 
   const token = authHeader.slice(7);
+
+  // Superadmin-issued API tokens authenticate directly as their owner.
+  if (isApiToken(token)) {
+    const apiUser = await resolveApiTokenUser(token);
+    if (!apiUser) {
+      return NextResponse.json(
+        { error: "Unauthorized: invalid token" },
+        { status: 401 }
+      );
+    }
+    return { user: apiUser };
+  }
 
   try {
     const { data, error } = await supabaseAdmin.auth.getUser(token);

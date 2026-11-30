@@ -31,21 +31,25 @@ export async function GET(request: NextRequest) {
     ].slice(0, MAX_IDS);
     if (ids.length === 0) return NextResponse.json({ counts: {} });
 
-    const gigs = await prisma.gig.findMany({
-      where: { id: { in: ids } },
-      select: { id: true, userId: true },
-    });
-    const shared = await findSharedGigIds(user.id);
+    const [gigs, shared] = await Promise.all([
+      prisma.gig.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, userId: true },
+      }),
+      findSharedGigIds(user.id),
+    ]);
     const accessible = gigs
       .filter((gig) => gig.userId === user.id || shared.has(gig.id))
       .map((gig) => gig.id);
     if (accessible.length === 0) return NextResponse.json({ counts: {} });
 
-    const memberIds = await getMemberIdsForUser(user.id);
-    const reads = await prisma.gigChatRead.findMany({
-      where: { gigId: { in: accessible }, userId: user.id },
-      select: { gigId: true, lastReadAt: true },
-    });
+    const [memberIds, reads] = await Promise.all([
+      getMemberIdsForUser(user.id),
+      prisma.gigChatRead.findMany({
+        where: { gigId: { in: accessible }, userId: user.id },
+        select: { gigId: true, lastReadAt: true },
+      }),
+    ]);
     const lastRead = new Map(
       reads.map((row) => [row.gigId, row.lastReadAt] as const)
     );

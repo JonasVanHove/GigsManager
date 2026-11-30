@@ -75,18 +75,23 @@ export async function GET(
     // A bandmate may read a gig that is actually shared with them. This mirrors
     // GET /api/gigs (list), which already returns those gigs redacted — an
     // owner-only check here would make a gig visible in the list 403 on open.
-    const sharedGigIds = await findSharedGigIds(user.id);
+    // Shared-gig ids, edit permissions and the band name lookup are
+    // independent — resolve them in one round.
+    const [sharedGigIds, editPermissions, band] = await Promise.all([
+      findSharedGigIds(user.id),
+      getBandEditPermissions(user.id),
+      gig.bandId
+        ? prisma.bands.findUnique({
+            where: { id: gig.bandId },
+            select: { name: true },
+          })
+        : Promise.resolve(null),
+    ]);
     if (!sharedGigIds.has(gig.id)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const editPermissions = await getBandEditPermissions(user.id);
-    const bandName = gig.bandId
-      ? (await prisma.bands.findUnique({
-          where: { id: gig.bandId },
-          select: { name: true },
-        }))?.name ?? gig.performers
-      : gig.performers;
+    const bandName = band?.name ?? gig.performers;
 
     return NextResponse.json(
       redactGigForBandmate(gig, {

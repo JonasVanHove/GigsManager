@@ -67,6 +67,29 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(cached, { headers: getApiCacheHeaders(30, "HIT") });
     }
 
+    // The investment totals query does not depend on the members query — start
+    // it now so both round-trips overlap. Failures degrade to "no totals",
+    // exactly as before.
+    const investmentRowsPromise = prisma.$queryRaw<
+      Array<{ amount: number; bandMemberId: string | null; contributorCount: number }>
+    >(Prisma.sql`
+      SELECT
+        i.amount,
+        ic."bandMemberId" AS "bandMemberId",
+        contributor_counts.count AS "contributorCount"
+      FROM "Investment" i
+      LEFT JOIN (
+        SELECT "investmentId", COUNT(*)::int AS count
+        FROM "InvestmentContributor"
+        GROUP BY "investmentId"
+      ) contributor_counts ON contributor_counts."investmentId" = i.id
+      LEFT JOIN "InvestmentContributor" ic ON ic."investmentId" = i.id
+      WHERE i."userId" = ${user.id}
+    `).catch((investmentError) => {
+      console.warn("[API /api/band-members] Invested totals unavailable, continuing without them", investmentError);
+      return null;
+    });
+
     let bandMembers: Array<any> = [];
     try {
       bandMembers = await prisma.bandMember.findMany({
@@ -123,24 +146,8 @@ export async function GET(req: NextRequest) {
     }
 
     const investedByMemberId = new Map<string, number>();
-    try {
-      const investmentRows = await prisma.$queryRaw<
-        Array<{ amount: number; bandMemberId: string | null; contributorCount: number }>
-      >(Prisma.sql`
-        SELECT
-          i.amount,
-          ic."bandMemberId" AS "bandMemberId",
-          contributor_counts.count AS "contributorCount"
-        FROM "Investment" i
-        LEFT JOIN (
-          SELECT "investmentId", COUNT(*)::int AS count
-          FROM "InvestmentContributor"
-          GROUP BY "investmentId"
-        ) contributor_counts ON contributor_counts."investmentId" = i.id
-        LEFT JOIN "InvestmentContributor" ic ON ic."investmentId" = i.id
-        WHERE i."userId" = ${user.id}
-      `);
-
+    const investmentRows = await investmentRowsPromise;
+    if (investmentRows) {
       for (const row of investmentRows) {
         if (!row.bandMemberId || row.contributorCount <= 0) continue;
         const perPersonShare = row.amount / (row.contributorCount + 1);
@@ -149,8 +156,6 @@ export async function GET(req: NextRequest) {
           (investedByMemberId.get(row.bandMemberId) || 0) + perPersonShare
         );
       }
-    } catch (investmentError) {
-      console.warn("[API /api/band-members] Invested totals unavailable, continuing without them", investmentError);
     }
 
     const bandMembersWithTotals = bandMembers.map((member) => {

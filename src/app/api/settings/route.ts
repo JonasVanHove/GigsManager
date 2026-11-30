@@ -10,6 +10,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { isApiToken, resolveApiTokenUser } from "@/lib/api-tokens";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -227,6 +228,21 @@ async function requireAuth(
     return { type: "error", status: 401, message: "Missing authorization token" };
   }
 
+  // Superadmin-issued API tokens (`gm_...`) authenticate directly as their
+  // owning user — no JWT decode or Supabase round-trip needed.
+  if (isApiToken(token)) {
+    try {
+      const apiUser = await resolveApiTokenUser(token);
+      if (!apiUser) {
+        return { type: "error", status: 401, message: "Invalid token" };
+      }
+      return { type: "success", userId: apiUser.id };
+    } catch (err) {
+      console.error("[Settings Auth] API token resolution failed:", err);
+      return { type: "error", status: 401, message: "Invalid token" };
+    }
+  }
+
   try {
     // Strategy 1: Decode JWT locally (fast, doesn't require Supabase)
     console.log("[Settings Auth] Attempting local JWT decode...");
@@ -329,9 +345,11 @@ export async function GET(request: NextRequest) {
     }
 
     // 2. Safe import of dependencies
-    const prisma = await safeImportPrisma();
-    const supabaseAdmin = await safeImportSupabaseAdmin();
-    const getOrCreateUser = await safeImportGetOrCreateUser();
+    const [prisma, supabaseAdmin, getOrCreateUser] = await Promise.all([
+      safeImportPrisma(),
+      safeImportSupabaseAdmin(),
+      safeImportGetOrCreateUser(),
+    ]);
 
     if (!prisma || !supabaseAdmin || !getOrCreateUser) {
       console.error("[GET /api/settings] Failed to import required modules");
@@ -607,9 +625,11 @@ export async function PUT(request: NextRequest) {
     }
 
     // 2. Safe imports
-    const prisma = await safeImportPrisma();
-    const supabaseAdmin = await safeImportSupabaseAdmin();
-    const getOrCreateUser = await safeImportGetOrCreateUser();
+    const [prisma, supabaseAdmin, getOrCreateUser] = await Promise.all([
+      safeImportPrisma(),
+      safeImportSupabaseAdmin(),
+      safeImportGetOrCreateUser(),
+    ]);
 
     if (!prisma || !supabaseAdmin || !getOrCreateUser) {
       console.error("[PUT /api/settings] Failed to import required modules");

@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { memo, useMemo, useState, useEffect, useCallback } from "react";
+import { memo, lazy, Suspense, useMemo, useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import type { Gig } from "@/types";
 import {
@@ -10,16 +10,20 @@ import {
 import { getBandColorStyles } from "@/lib/preferences";
 import { getLocalNotes } from "@/lib/notes-store";
 import BandTag from "./BandTag";
-import GigQuickNotesModal from "./GigQuickNotesModal";
-import GigChatModal from "./GigChatModal";
-import StageMode from "./StageMode";
 import SetlistExportMenu from "./SetlistExportMenu";
-import GigFinancialsModal, { type FinancialsMember } from "./GigFinancialsModal";
+import type { FinancialsMember } from "./GigFinancialsModal";
 import { Icons } from "./Icons";
 import { useSettings } from "./SettingsProvider";
 import { useAuth } from "./AuthProvider";
 import { useToast } from "./ToastContainer";
 import { setGigChatUnread, useGigChatUnread } from "@/lib/gig-chat-unread";
+
+// Per-card overlays are only mounted on click, so they stay out of the
+// initial dashboard bundle.
+const GigQuickNotesModal = lazy(() => import("./GigQuickNotesModal"));
+const GigChatModal = lazy(() => import("./GigChatModal"));
+const StageMode = lazy(() => import("./StageMode"));
+const GigFinancialsModal = lazy(() => import("./GigFinancialsModal"));
 
 /* ── Utility ───────────────────────────────────────────────────────────── */
 
@@ -727,49 +731,57 @@ const GigCard = memo(function GigCard({
       </button>
 
       {showQuickNotes && (
-        <GigQuickNotesModal
-          gig={{ ...gig, notes: localNotes }}
-          isDutch={isDutch}
-          onNotesSaved={setLocalNotes}
-          onClose={() => setShowQuickNotes(false)}
-        />
+        <Suspense fallback={null}>
+          <GigQuickNotesModal
+            gig={{ ...gig, notes: localNotes }}
+            isDutch={isDutch}
+            onNotesSaved={setLocalNotes}
+            onClose={() => setShowQuickNotes(false)}
+          />
+        </Suspense>
       )}
 
       {/* v1.47.0: gig logistics chat drawer; opening it marks the thread read
           so the unread badge on this card clears immediately. */}
       {showChat && (
-        <GigChatModal
-          gigId={gig.id}
-          gigName={gig.eventName}
-          isDutch={isDutch}
-          onRead={() => setGigChatUnread(gig.id, 0)}
-          onClose={() => setShowChat(false)}
-        />
+        <Suspense fallback={null}>
+          <GigChatModal
+            gigId={gig.id}
+            gigName={gig.eventName}
+            isDutch={isDutch}
+            onRead={() => setGigChatUnread(gig.id, 0)}
+            onClose={() => setShowChat(false)}
+          />
+        </Suspense>
       )}
 
       {/* v1.38.0: Stage Mode renders as a portal-free fixed overlay above the
           card, so it must stay mounted only while open — it also holds a
           screen wake lock for as long as it is on screen. */}
       {showStageMode && gig.setlistId && (
-        <StageMode
-          gigId={gig.id}
-          gigName={gig.eventName}
-          gigVenue={gig.venueName || gig.venueLocation || null}
-          setlistId={gig.setlistId}
-          isDutch={isDutch}
-          onClose={() => setShowStageMode(false)}
-        />
+        <Suspense fallback={null}>
+          <StageMode
+            gigId={gig.id}
+            gigName={gig.eventName}
+            gigVenue={gig.venueName || gig.venueLocation || null}
+            setlistId={gig.setlistId}
+            isDutch={isDutch}
+            onClose={() => setShowStageMode(false)}
+          />
+        </Suspense>
       )}
 
       {showFinancials && (
-        <GigFinancialsModal
-          gig={gig}
-          members={financialMembers}
-          fmtCurrency={fmtCurrency}
-          canEdit={gig.canEdit !== false}
-          isDutch={isDutch}
-          onClose={() => setShowFinancials(false)}
-        />
+        <Suspense fallback={null}>
+          <GigFinancialsModal
+            gig={gig}
+            members={financialMembers}
+            fmtCurrency={fmtCurrency}
+            canEdit={gig.canEdit !== false}
+            isDutch={isDutch}
+            onClose={() => setShowFinancials(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

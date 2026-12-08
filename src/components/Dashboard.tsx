@@ -14,13 +14,8 @@ import { useToast } from "./ToastContainer";
 import { Icons } from "./Icons";
 
 import GigCard from "./GigCard";
-import GigForm from "./GigForm";
-import DeleteConfirm from "./DeleteConfirm";
-import SettingsModal from "./SettingsModal";
 import Footer from "./Footer";
-import KeyboardShortcuts from "./KeyboardShortcuts";
 import { DashboardSummary as DashboardSummaryComponent } from "./DashboardSummary";
-import BulkEditor from "./BulkEditor";
 import NotificationCenter from "./NotificationCenter";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useTranslation } from "react-i18next";
@@ -41,6 +36,13 @@ const SetlistsTab = lazy(() => import("./SetlistsTab"));
 const SongsTab = lazy(() => import("./SongsTab"));
 const SharedLinksTab = lazy(() => import("./SharedLinksTab"));
 const SuperAdminTab = lazy(() => import("./SuperAdminTab"));
+// Modals are only mounted on user interaction, so they live in their own
+// chunks and stay out of the initial /app bundle.
+const GigForm = lazy(() => import("./GigForm"));
+const DeleteConfirm = lazy(() => import("./DeleteConfirm"));
+const SettingsModal = lazy(() => import("./SettingsModal"));
+const BulkEditor = lazy(() => import("./BulkEditor"));
+const KeyboardShortcuts = lazy(() => import("./KeyboardShortcuts"));
 import RouteProgressBar from "./RouteProgressBar";
 
 type DashboardTab =
@@ -2467,50 +2469,62 @@ export default function Dashboard() {
 
       {/* -- Modals ----------------------------------------------------- */}
       {showForm && (
-        <GigForm onSubmit={handleCreate} onCancel={() => setShowForm(false)} />
+        <Suspense fallback={null}>
+          <GigForm onSubmit={handleCreate} onCancel={() => setShowForm(false)} />
+        </Suspense>
       )}
       {editGig && (
-        <GigForm
-          gig={editGig}
-          onSubmit={handleUpdate}
-          onCancel={() => setEditGig(null)}
-          onDelete={(gig) => {
-            setEditGig(null);
-            setDeleteGig(gig);
-          }}
-        />
+        <Suspense fallback={null}>
+          <GigForm
+            gig={editGig}
+            onSubmit={handleUpdate}
+            onCancel={() => setEditGig(null)}
+            onDelete={(gig) => {
+              setEditGig(null);
+              setDeleteGig(gig);
+            }}
+          />
+        </Suspense>
       )}
       {deleteGig && (
-        <DeleteConfirm
-          gigName={deleteGig.eventName}
-          onConfirm={handleDelete}
-          onCancel={() => setDeleteGig(null)}
-        />
+        <Suspense fallback={null}>
+          <DeleteConfirm
+            gigName={deleteGig.eventName}
+            onConfirm={handleDelete}
+            onCancel={() => setDeleteGig(null)}
+          />
+        </Suspense>
       )}
       {showSettings && (
-        <SettingsModal onClose={() => setShowSettings(false)} />
+        <Suspense fallback={null}>
+          <SettingsModal onClose={() => setShowSettings(false)} />
+        </Suspense>
       )}
       {showBulkEditor && (
-        <BulkEditor
-          gigs={gigs}
-          selectedIds={selectedGigIds}
-          onClose={() => setShowBulkEditor(false)}
-          onSuccess={() => {
-            setSelectedGigIds(new Set());
-            toast.success("Gigs updated successfully!");
-            fetchGigs();
-          }}
-        />
+        <Suspense fallback={null}>
+          <BulkEditor
+            gigs={gigs}
+            selectedIds={selectedGigIds}
+            onClose={() => setShowBulkEditor(false)}
+            onSuccess={() => {
+              setSelectedGigIds(new Set());
+              toast.success("Gigs updated successfully!");
+              fetchGigs();
+            }}
+          />
+        </Suspense>
       )}
       {/* -- Keyboard Shortcuts ----------------------------------------- */}
       {showKeyboardShortcuts && (
-        <KeyboardShortcuts
-          shortcuts={shortcuts}
-          onExpandAll={handleExpandAll}
-          onCollapseAll={handleCollapseAll}
-          isOpen={showKeyboardShortcuts}
-          onClose={() => setShowKeyboardShortcuts(false)}
-        />
+        <Suspense fallback={null}>
+          <KeyboardShortcuts
+            shortcuts={shortcuts}
+            onExpandAll={handleExpandAll}
+            onCollapseAll={handleCollapseAll}
+            isOpen={showKeyboardShortcuts}
+            onClose={() => setShowKeyboardShortcuts(false)}
+          />
+        </Suspense>
       )}
 
       {/* -- Footer ------------------------------------------------------ */}

@@ -61,6 +61,15 @@ export default function RootLayout({
   // the client's hydration render receives the identical values as props via
   // the RSC payload — so server and client match byte-for-byte (#418/#423).
   const ssrTabs = parseCustomTabsCookie(cookies().get(CUSTOM_TAB_COOKIE_NAME)?.value);
+  // Warm the connection to Supabase: the dashboard fires API calls on mount,
+  // so preconnecting saves a full TLS handshake on the critical path.
+  const supabaseOrigin = (() => {
+    try {
+      return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").origin;
+    } catch {
+      return null;
+    }
+  })();
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -68,6 +77,9 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://supabase.co" />
+        {supabaseOrigin && (
+          <link rel="preconnect" href={supabaseOrigin} crossOrigin="anonymous" />
+        )}
           <link rel="icon" href="/favicon.png" type="image/png" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

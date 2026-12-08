@@ -3,8 +3,9 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Icons } from "./Icons";
-import { Calendar as BigCalendar, momentLocalizer, View } from "react-big-calendar";
-import moment from "moment";
+import { Calendar as BigCalendar, dateFnsLocalizer, View } from "react-big-calendar";
+import { format, parse, startOfWeek, getDay } from "date-fns";
+import { enUS } from "date-fns/locale";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { useAuth } from "./AuthProvider";
 import type { Gig as AppGig } from "@/types";
@@ -13,13 +14,14 @@ import { getBandColorStyles, formatDateTime } from "@/lib/preferences";
 import BandTag from "./BandTag";
 import { useModalLock } from "@/hooks/useModalLock";
 
-moment.updateLocale("en", {
-  week: {
-    dow: 1,
-  },
+// Monday-first week, matching the previous moment locale config (dow: 1).
+const localizer = dateFnsLocalizer({
+  format,
+  parse,
+  startOfWeek: (date: Date) => startOfWeek(date, { weekStartsOn: 1 }),
+  getDay,
+  locales: { "en-US": enUS },
 });
-
-const localizer = momentLocalizer(moment);
 
 interface Gig {
   id: string;
@@ -37,7 +39,7 @@ interface Gig {
 // Custom toolbar that shows the current month in month view and the active range in agenda view
 function CustomToolbar(props: any) {
   const { date, view, views, onView, onNavigate, rangeLabel } = props;
-  const monthYear = moment(date).format("MMMM YYYY");
+  const monthYear = format(date, "MMMM yyyy");
 
   return (
     <div className="rbc-toolbar">

@@ -12,7 +12,7 @@
 
 ![Next.js](https://img.shields.io/badge/Next.js_14-black?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
-![Prisma](https://img.shields.io/badge/Prisma_ORM-2D3748?style=flat-square&logo=prisma)
+![Prisma](https://img.shields.io/badge/Prisma_7-2D3748?style=flat-square&logo=prisma)
 ![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
 ![Netlify](https://img.shields.io/badge/Netlify-00C7B7?style=flat-square&logo=netlify&logoColor=white)
 
@@ -22,16 +22,17 @@
 
 ## 🎯 What is GigsManager?
 
-**GigsManager** is a production-ready web app built for band managers, solo artists, and musicians who need to track performances, calculate earnings, and manage payments — all in one place.
+**GigsManager** is a production-ready web app built for band managers, solo artists, and musicians who need to track performances, manage setlists, calculate earnings, and coordinate with their band — all in one place.
 
 ### Why GigsManager?
 
-✅ **No more spreadsheet chaos** — Track gigs, payments, and splits in a beautiful dashboard  
+✅ **No more spreadsheet chaos** — Track gigs, setlists, payments, and splits in one dashboard  
 ✅ **Automatic calculations** — Per-musician shares, bonuses, technical fees computed instantly  
-✅ **Payment transparency** — Know exactly what you've earned, what you owe, and what's outstanding  
+✅ **Band collaboration** — Shared gigs, rosters, invites and per-band chat links  
+✅ **Stage-ready** — Offline-capable Stage Mode with pinned setlists for venues with no signal  
 ✅ **Professional email branding** — Custom branded signup/verification emails with your logo  
-✅ **Ready to deploy** — One-click deployment to Netlify, free PostgreSQL via Supabase  
-✅ **Mobile-friendly** — Manage gigs on the go with responsive design
+✅ **Ready to deploy** — Auto-deploys to Netlify on every push, free PostgreSQL via Supabase  
+✅ **Mobile-friendly** — PWA with offline support, responsive design, touch-optimized views
 
 ---
 
@@ -42,59 +43,79 @@
 <td width="50%">
 
 ### 📊 Smart Dashboard
-- **Real-time financial overview** with summary cards
-- Total gigs, earnings, pending payments, owed amounts
-- Collapsible sections with localStorage persistence
-- Export gigs, summaries, and reports
+- **Real-time financial overview** with summary cards (gigs, earnings, pending, owed)
+- Upcoming/past gig sections with search and bulk editing
+- Customizable primary nav tabs, dark mode, collapsible sections
+- Export gigs, summaries, and financial reports
 
 </td>
 <td width="50%">
 
 ### 💰 Automatic Calculations
 - **Per-musician split** with adjustable band size
-- Manager bonuses (fixed $ or % of performance fee)
-- Technical fees (equipment, travel, etc.)
-- Optional manager performance fee claiming
+- Manager bonuses (fixed amount or % of performance fee)
+- Technical fees, advances, charity/tentative flags
+- Full financial reports and per-gig settlement breakdowns
 
 </td>
 </tr>
 <tr>
 <td width="50%">
 
-### 🎤 Performance Tracking
-- Add/edit/delete gigs with clean modal forms
-- Track client payment received + date
-- Track band members paid + date
-- Booking date, performance date, venue details
+### 🎤 Gig & Setlist Management
+- Full CRUD for gigs: venue, soundcheck, doors, duration, lineup
+- **Setlists** with songs, special blocks, attachments and user notes
+- **Stage Mode**: fullscreen, wake-lock, offline-pinned performer view
+- **Songs library** with tuning, key, tempo, tags and backing tracks
 
 </td>
 <td width="50%">
 
-### 📧 Professional Emails
-- **Custom branded emails** with your colors (teal/gold/orange)
-- Verification emails on signup
-- Password reset emails
-- Welcome emails after confirmation
+### 👥 Bands & Sharing
+- Create bands, invite members via link or QR code, manage roster
+- Share gigs with bandmates (view-only or editable per band)
+- External band chat links (WhatsApp/Telegram/custom)
+- Public share links for gigs and calendar subscriptions (.ics)
 
 </td>
 </tr>
 <tr>
 <td width="50%">
 
-### 🎨 Modern UI/UX
-- **Beautiful glassmorphic design** with brand colors
-- Optimistic UI updates (instant feedback)
-- Mobile hamburger menu with smooth animations
-- Dark-themed cards with gold accents
+### 📅 Planning & Insights
+- **Calendar view** (month/week/agenda) of all performances
+- Analytics tab: earnings trends and performance insights
+- Investments tracker for gear and equipment
+- AI-assisted setlist import (photo/PDF → structured setlist)
 
 </td>
 <td width="50%">
 
-### 🔒 Secure & Scalable
-- **Supabase Auth** with email verification
-- PostgreSQL with Prisma ORM
-- Connection pooling via PgBouncer
-- Webhook signature verification (Svix)
+### 📱 PWA & Offline
+- Installable PWA with manifest and service worker
+- **Offline Opslaan**: pin setlists, attachments and audio for venues
+- Stage Mode keeps working with zero connectivity
+- Background sync for notes
+
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+### 🔐 Auth, API & Admin
+- Supabase Auth (email/password) with verified emails
+- **Superadmin panel**: user management and API token issuance
+- Scoped API tokens (`gm_…`) for external integrations
+- OpenAPI spec at `/api/openapi`, health + metrics endpoints
+
+</td>
+<td width="50%">
+
+### 🌍 i18n & UX
+- **English & Dutch** UI with instant language switching
+- Branded transactional emails (verification, reset, welcome)
+- Keyboard shortcuts, command-friendly navigation
+- Demo mode: try the full app instantly, no signup needed
 
 </td>
 </tr>
@@ -126,9 +147,11 @@ npm run dev
 
 **Opens at:** [http://localhost:3000](http://localhost:3000)
 
+> 💡 Can't be bothered with setup? Click **Live Demo** on the landing page for an instant sandbox account.
+
 ### 📋 Prerequisites
 
-- **Node.js** 18+ ([download](https://nodejs.org))
+- **Node.js** 22 ([download](https://nodejs.org)) — matches the Netlify build image
 - **Supabase account** (free tier) — [sign up](https://supabase.com)
 - **Resend account** (optional, for emails) — [sign up](https://resend.com)
 
@@ -139,28 +162,36 @@ npm run dev
 **Built with modern, production-ready technologies:**
 
 ### Core Framework
-- **[Next.js 14](https://nextjs.org)** — React framework with App Router, API routes, server components
+- **[Next.js 14](https://nextjs.org)** — React framework with App Router, API routes, streaming
 - **[TypeScript](https://www.typescriptlang.org)** — Type-safe development with full IntelliSense
-- **[React 18](https://react.dev)** — Modern hooks (useState, useCallback, useMemo, useEffect)
+- **[React 18](https://react.dev)** — Modern hooks, `useTransition`, `useDeferredValue`, lazy-loaded tabs & modals
 
 ### Database & ORM
-- **[Supabase PostgreSQL](https://supabase.com)** — Managed PostgreSQL with auth, realtime, storage (FREE tier)
-- **[Prisma 5](https://www.prisma.io)** — Type-safe ORM with migrations, connection pooling
+- **[Supabase PostgreSQL](https://supabase.com)** — Managed PostgreSQL with auth, storage (FREE tier)
+- **[Prisma 7](https://www.prisma.io)** — Type-safe ORM with migrations, driver adapters, connection pooling
 - **PgBouncer** — Connection pooling for serverless environments
 
 ### Styling & UI
 - **[Tailwind CSS](https://tailwindcss.com)** — Utility-first CSS with custom brand colors
-- **[Lucide Icons](https://lucide.dev)** — Beautiful, consistent icon set
-- **Glassmorphic Design** — Modern UI with backdrop blur, gradients, shadows
+- **Custom SVG icon set** (`src/components/Icons.tsx`) — tree-shakeable, zero icon-font dependency
+- **Glassmorphic design** — backdrop blur, gradients, dark-mode aware
 
-### Authentication & Email
-- **[Supabase Auth](https://supabase.com/auth)** — Email/password authentication with session management
-- **[Resend](https://resend.com)** — Professional branded email service (100 emails/day free)
-- **[Svix](https://www.svix.com)** — Webhook signature verification for security
+### Auth, Email & AI
+- **[Supabase Auth](https://supabase.com/auth)** — Email/password with session management
+- **[Resend](https://resend.com)** — Branded transactional email (100 emails/day free)
+- **[Svix](https://www.svix.com)** — Webhook signature verification
+- **[Groq](https://groq.com)** — LLM-backed setlist analysis & gig message drafting
+- **Tesseract.js / pdfjs-dist** — Client-side OCR & PDF text extraction for setlist import
 
-### Deployment & CI/CD
-- **[Netlify](https://www.netlify.com)** — Serverless hosting with automatic deployments
-- **[GitHub Actions](https://github.com/features/actions)** — CI/CD for linting, building, database keep-alive
+### Testing & Quality
+- **[Vitest](https://vitest.dev)** — 597 unit tests across financials, setlists, bands, auth
+- **[Playwright](https://playwright.dev)** — E2E suite incl. multiplayer two-account flows
+- **ESLint + TypeScript strict** — clean `tsc --noEmit` on every build
+
+### Deployment
+- **[Netlify](https://www.netlify.com)** — Serverless hosting, auto-deploy on push, edge headers + CSP
+- **Service worker** (`public/sw.js`) — runtime caching, offline repertoire, Stage Mode pinning
+- **[GitHub Actions](https://github.com/features/actions)** — CI lint/build + database keep-alive cron
 
 ---
 
@@ -256,12 +287,8 @@ Supabase free tier pauses databases after 7 days of inactivity. Included GitHub 
 
 3. **Deploy**
    - Netlify auto-deploys on every push to `main`
-   - First build takes ~2 minutes
-
-4. **Run Migrations** (one-time)
-   ```bash
-   npx prisma migrate deploy
-   ```
+   - The build runs `prisma migrate deploy` before `next build`, so schema changes ship safely
+   - First build takes ~2-4 minutes
 
 ### Required Environment Variables
 
@@ -275,6 +302,9 @@ Supabase free tier pauses databases after 7 days of inactivity. Included GitHub 
 | `RESEND_API_KEY` | Email service key (optional) | `re_xxxxxxxxxxxxx` |
 | `SUPABASE_WEBHOOK_SECRET` | Webhook secret (optional) | `whsec_xxxxxxxxxxxxx` |
 | `NEXT_PUBLIC_APP_URL` | Your deployed URL | `https://gigsmanager.netlify.app` |
+| `GROQ_API_KEY` | AI features (optional) | `gsk_...` |
+
+> Full runbook: [DEPLOYMENT.md](DEPLOYMENT.md) · Release flow: [RELEASE_PROCESS.md](RELEASE_PROCESS.md)
 
 ---
 
@@ -284,57 +314,53 @@ Supabase free tier pauses databases after 7 days of inactivity. Included GitHub 
 GigsManager/
 ├── src/
 │   ├── app/
-│   │   ├── api/
-│   │   │   ├── auth-webhook/    # Supabase auth webhook handler
-│   │   │   ├── gigs/            # CRUD API routes
-│   │   │   └── health/          # Health check + DB ping
-│   │   ├── globals.css          # Tailwind + custom styles
-│   │   ├── layout.tsx           # Root layout with metadata
-│   │   └── page.tsx             # Dashboard entry point
-│   ├── components/
-│   │   ├── Dashboard.tsx        # Main dashboard with summary
-│   │   ├── LandingPage.tsx      # Marketing landing page
-│   │   ├── GigCard.tsx          # Individual gig display
-│   │   ├── GigForm.tsx          # Add/edit modal with live calc
-│   │   ├── LoginForm.tsx        # Auth form component
-│   │   └── DeleteConfirm.tsx    # Delete confirmation dialog
-│   ├── lib/
-│   │   ├── prisma.ts            # Prisma client singleton
-│   │   ├── supabase.ts          # Supabase client (server/client)
-│   │   ├── email-service.ts     # Resend email functions
-│   │   ├── email-templates.tsx  # Branded HTML email templates
-│   │   ├── calculations.ts      # Financial calculation engine
-│   │   └── version.ts           # Auto-generated version info
-│   └── types/
-│       └── index.ts             # Shared TypeScript types
+│   │   ├── api/                # ~50 REST routes (gigs, bands, setlists,
+│   │   │                       #   songs, settings, notifications, share-links,
+│   │   │                       #   superadmin, webhooks, openapi, …)
+│   │   ├── app/                # Dashboard route (auth-gated)
+│   │   ├── demo/ join/ share/  # Public entry points
+│   │   ├── globals.css         # Tailwind + custom styles
+│   │   ├── layout.tsx          # Root layout, providers, pre-hydration scripts
+│   │   └── page.tsx            # Marketing landing page
+│   ├── components/             # React UI (Dashboard, tabs lazy-loaded,
+│   │                           #   modals code-split on demand)
+│   ├── hooks/                  # useNotifications, useModalLock, …
+│   ├── lib/                    # Business logic: calculations, financials,
+│   │   │                       #   setlist utils, offline (IndexedDB), i18n
+│   │   └── offline/            # PWA offline persistence layer
+│   ├── locales/                # en.json + nl.json translations
+│   └── types/                  # Shared TypeScript types
 ├── prisma/
-│   ├── schema.prisma            # Database schema + indexes
-│   ├── seed.ts                  # Demo data seeder
-│   └── migrations/              # Prisma migrations
-├── .github/workflows/
-│   ├── ci.yml                   # Lint + build on push
-│   └── keepalive.yml            # Database keep-alive cron
+│   ├── schema.prisma           # Database schema + indexes
+│   ├── seed.ts                 # Demo data seeder
+│   └── migrations/             # Prisma migrations
 ├── public/
-│   └── favicon.png              # GM branded favicon
-├── docs/                        # Feature guides, audits & setup docs
-│   └── EMAIL_SETUP_GUIDE.md     # Complete email setup guide
-├── netlify.toml                 # Netlify build config
-└── package.json                 # Dependencies + scripts
+│   └── sw.js                   # Service worker (offline, caching strategies)
+├── docs/                       # Feature guides, audits & setup docs
+├── e2e/  test/  scripts/       # Playwright specs, Vitest tests, tooling
+├── .github/workflows/          # CI + DB keep-alive
+├── netlify.toml                # Build, headers (CSP, caching), redirects
+└── package.json                # Dependencies + scripts
 ```
 
 ---
 
-## 🔌 API Endpoints
+## 🔌 API Overview
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/gigs` | List all gigs (newest first) · Supports `?take=10&skip=0` |
-| `POST` | `/api/gigs` | Create new gig · Validates input schema |
-| `GET` | `/api/gigs/:id` | Get single gig by ID |
-| `PUT` | `/api/gigs/:id` | Update existing gig |
-| `DELETE` | `/api/gigs/:id` | Delete gig (soft delete) |
-| `GET` | `/api/health` | Health check · Returns DB latency |
-| `POST` | `/api/auth-webhook` | Supabase auth events · Triggers branded emails |
+The API is a set of Next.js route handlers under `src/app/api/`. Highlights:
+
+| Area | Endpoints |
+|------|-----------|
+| Gigs | `GET/POST /api/gigs`, `GET/PUT/DELETE /api/gigs/:id`, bulk update, chat, attachments, AI summary/draft |
+| Bands | `/api/bands`, members, invites, join, leave, regenerate-invite |
+| Repertoire | `/api/songs`, `/api/setlists` (+ parse, AI analyze, export, attachments) |
+| User | `/api/settings`, `/api/notes`, `/api/notifications`, `/api/investments` |
+| Sharing | `/api/share-links`, `/api/calendar/:token` (iCal feed) |
+| Admin | `/api/superadmin/*`, `/api/webhooks`, `/api/health`, `/api/health/metrics` |
+| Docs | `/api/openapi` — full OpenAPI 3 spec · `/docs` — Swagger UI |
+
+Auth: `Authorization: Bearer <supabase-jwt>` or a superadmin-issued `gm_…` API token.
+Successful `GET` responses carry `Cache-Control: private` + `Vary: Authorization`.
 
 ---
 
@@ -346,8 +372,8 @@ GigsManager automatically calculates all earnings and splits:
 
 ```typescript
 // 1. Adjust musician count if manager doesn't perform
-const effectiveMusicians = claimPerformanceFee 
-  ? numberOfMusicians 
+const effectiveMusicians = claimPerformanceFee
+  ? numberOfMusicians
   : numberOfMusicians - 1;
 
 // 2. Calculate per-musician share
@@ -360,7 +386,7 @@ const actualBonus = bonusType === "fixed"
 
 // 4. Calculate manager earnings
 const myEarnings = (claimPerformanceFee ? perMusicianShare : 0)
-  + technicalFee 
+  + technicalFee
   + actualBonus;
 
 // 5. Calculate amount owed to other musicians
@@ -372,28 +398,14 @@ const oweToOthers = claimPerformanceFee
 ### Example Scenarios
 
 **Scenario 1: Manager performs in a 4-piece band**
-- Performance Fee: €800
-- Number of Musicians: 4
-- Manager Claims Performance Fee: ✅ Yes
-- Technical Fee: €50
-- Manager Bonus: €100 (fixed)
+- Performance Fee: €800 · Musicians: 4 · Claims fee: ✅ · Tech fee: €50 · Bonus: €100
 
-**Results:**
-- Per Musician: €200 (€800 ÷ 4)
-- My Earnings: €350 (€200 + €50 + €100)
-- Owe to Band: €600 (3 × €200)
+**Results:** Per musician €200 · My earnings €350 · Owe to band €600
 
 **Scenario 2: Manager books but doesn't perform**
-- Performance Fee: €800
-- Number of Musicians: 4
-- Manager Claims Performance Fee: ❌ No
-- Technical Fee: €50
-- Manager Bonus: 10% (percentage)
+- Performance Fee: €800 · Musicians: 4 · Claims fee: ❌ · Tech fee: €50 · Bonus: 10%
 
-**Results:**
-- Per Musician: €200 (€800 ÷ 4, all 4 performers get equal share)
-- My Earnings: €130 (€0 + €50 + €80)
-- Owe to Band: €800 (4 × €200, I owe everyone)
+**Results:** Per musician €200 · My earnings €130 · Owe to band €800
 
 ---
 
@@ -404,20 +416,24 @@ const oweToOthers = claimPerformanceFee
 npm run dev              # Start dev server (localhost:3000)
 npm run build            # Production build
 npm run lint             # ESLint check
+npm test                 # Vitest unit tests
+npm run test:e2e         # Playwright E2E suite
 
 # Database
 npm run db:migrate       # Create + run migration (dev)
 npm run db:migrate:deploy # Apply migrations (production)
+npm run db:migrate:deploy:safe # Netlify-safe variant (retries/wakes paused DB)
 npm run db:seed          # Seed demo data
 npm run db:studio        # Open Prisma Studio (DB browser)
 npm run db:reset         # Reset DB + re-seed
 
-# Versioning (auto-updates footer version)
-npm run release:auto     # Auto-detect bump via git commits (feat/fix/breaking)
+# Versioning & releases
+npm run release:auto     # Auto-detect bump via conventional commits
 npm run release:auto:dry # Preview next bump without committing/tagging
-npm run release:patch    # Bug fixes (1.8.0 → 1.8.1)
-npm run release:minor    # New features (1.8.0 → 1.9.0)
-npm run release:major    # Breaking changes (1.8.0 → 2.0.0)
+npm run release:patch    # Bug fixes (1.49.19 → 1.49.20)
+npm run release:minor    # New features
+npm run release:major    # Breaking changes
+npm run smoke            # Post-deploy smoke checks
 
 # API docs
 # Swagger UI: http://localhost:3000/docs
@@ -431,36 +447,23 @@ npm run release:major    # Breaking changes (1.8.0 → 2.0.0)
 
 ---
 
-## 🗺️ Roadmap
+## 🗺️ Project Status
 
-### ✅ Completed (v1.8.0)
-- [x] Dashboard with financial summary cards
-- [x] Full CRUD for gigs with optimistic UI
-- [x] Automatic earnings calculations
-- [x] Mobile-responsive design with hamburger menu
-- [x] Collapsible overview section with localStorage
-- [x] Professional branded email system (Resend)
-- [x] Supabase Auth with email verification
-- [x] Marketing landing page
-- [x] Netlify deployment with auto-builds
+The app is at **v1.49.x** and production-live. Highlights of what's shipped:
 
-### 🚧 In Progress (v1.9.0)
-- [x] **Multi-user authentication** — Each user sees only their gigs
-- [x] **Team/band management** — Multiple bands per manager
-- [ ] **Advanced filtering** — Date range and venue filters still pending (payment status available)
-- [ ] **CSV/PDF export** — CSV available, PDF export still pending
-- [x] **Dark mode toggle** — User preference with system detection
+- [x] Gig management with automatic financial splits, advances & reports
+- [x] Band management: invites, rosters, shared gigs, per-band chat links
+- [x] Setlists + songs repertoire, Stage Mode with offline pinning (PWA)
+- [x] Calendar, analytics, investments tracking
+- [x] Public share links, iCal calendar feeds, external band chat
+- [x] AI setlist import & gig message drafting (Groq)
+- [x] Superadmin panel + scoped API tokens
+- [x] English/Dutch i18n, branded emails, demo mode
+- [x] ~50 API routes with caching, validation and OpenAPI docs
+- [x] 597 unit tests + Playwright E2E (incl. multiplayer scenarios)
 
-### 🔮 Future Ideas (v2.0+)
-- [ ] **Calendar view** — Visual timeline of upcoming gigs
-- [ ] **Recurring gigs** — Template for regular performances
-- [ ] **Expense tracking** — Deduct costs from earnings
-- [ ] **Multi-currency support** — EUR, USD, GBP
-- [ ] **Mobile app** — React Native version
-- [ ] **Stripe integration** — Direct payment processing
-- [ ] **Analytics dashboard** — Charts, trends, insights
-
-**Want to contribute?** See [Contributing](#-contributing) below!
+**Looking ahead:** recurring gigs, CSV/PDF report polish, multi-currency, expense tracking.
+See [docs/](docs/) for feature deep-dives and historical implementation notes.
 
 ---
 
@@ -485,10 +488,11 @@ Contributions are welcome! Here's how you can help:
 5. Open a Pull Request
 
 ### Development Guidelines
-- Follow existing code style (ESLint + Prettier)
+- Follow existing code style (ESLint + TypeScript strict)
 - Write descriptive commit messages ([Conventional Commits](https://www.conventionalcommits.org/))
-- Update documentation for new features
-- Test thoroughly before submitting
+- Add/adjust Vitest coverage for new logic; Playwright for user flows
+- Update documentation (README and/or `docs/`) for new features
+- Verify with `npm run build` + `npm test` before submitting
 
 ---
 
@@ -511,7 +515,11 @@ copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
 ---
@@ -524,14 +532,16 @@ Built with amazing open-source projects:
 - [Prisma](https://www.prisma.io) — Next-generation ORM
 - [Tailwind CSS](https://tailwindcss.com) — Utility-first CSS
 - [Resend](https://resend.com) — Email for Developers
+- [Groq](https://groq.com) — Fast LLM inference
 - [Netlify](https://www.netlify.com) — Deploy modern web projects
-- [Lucide](https://lucide.dev) — Beautiful icon library
+- [Vitest](https://vitest.dev) & [Playwright](https://playwright.dev) — Testing
 
 ---
 
 ## 📞 Support
 
-- **Documentation:** [docs/EMAIL_SETUP_GUIDE.md](docs/EMAIL_SETUP_GUIDE.md)
+- **Documentation:** [docs/](docs/) — setup guides, feature notes, audits
+- **Deployment:** [DEPLOYMENT.md](DEPLOYMENT.md) · [RELEASE_PROCESS.md](RELEASE_PROCESS.md)
 - **Issues:** [GitHub Issues](https://github.com/JonasVanHove/GigsManager/issues)
 - **Live Demo:** [gigsmanager.netlify.app](https://gigsmanager.netlify.app)
 

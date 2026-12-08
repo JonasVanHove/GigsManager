@@ -47,7 +47,6 @@
     "@prisma/client": "^7.9.1",
     "@supabase/supabase-js": "^2.39.7",
     "@types/react-big-calendar": "^1.16.3",
-    "@types/react-signature-canvas": "^1.0.7",
     "bcryptjs": "^2.4.3",
     "date-fns": "^4.1.0",
     "docx": "^9.5.2",
@@ -61,7 +60,6 @@
     "react-big-calendar": "^1.19.4",
     "react-dom": "^18.3.1",
     "react-i18next": "^17.0.11",
-    "react-signature-canvas": "^1.1.0-alpha.2",
     "resend": "^6.9.2",
     "svix": "^1.85.0",
     "tesseract.js": "^7.0.0"

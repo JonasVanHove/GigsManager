@@ -122,6 +122,7 @@ const nextConfig = {
       "react-i18next",
       "i18next",
       "@supabase/supabase-js",
+      "react-big-calendar",
     ],
     // Dynamic page size for better performance
     ppr: false, // Partial prerendering (consider enabling for specific routes)

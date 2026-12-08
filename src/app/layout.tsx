@@ -108,6 +108,43 @@ export default function RootLayout({
             `,
           }}
         />
+        {/*
+          Pre-hydration fast redirect: when a valid (unexpired) Supabase
+          session is already in localStorage, bounce straight to /app before
+          React downloads/hydrates the landing page. The session lives in
+          localStorage (supabase-js), so the server cannot do this redirect.
+          A sessionStorage cooldown breaks any redirect loop in the unlikely
+          case that /app bounces back here (e.g. a revoked token).
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function () {
+                try {
+                  if (window.location.pathname !== '/') return;
+                  var now = Date.now();
+                  var last = 0;
+                  try { last = Number(sessionStorage.getItem('__gigs_app_redirect_ts') || 0); } catch (e) {}
+                  if (now - last < 10000) return;
+                  for (var i = 0; i < localStorage.length; i++) {
+                    var k = localStorage.key(i);
+                    if (!k || (k.indexOf('sb-') !== 0 && k.indexOf('supabase.auth') === -1)) continue;
+                    var raw = localStorage.getItem(k);
+                    if (!raw || raw.length <= 10) continue;
+                    var data;
+                    try { data = JSON.parse(raw); } catch (e) { continue; }
+                    var sess = data && data.expires_at ? data : (data && data.currentSession) || null;
+                    if (!sess || !sess.expires_at) continue;
+                    if (Number(sess.expires_at) * 1000 <= now) continue;
+                    try { sessionStorage.setItem('__gigs_app_redirect_ts', String(now)); } catch (e) {}
+                    window.location.replace('/app');
+                    return;
+                  }
+                } catch (e) {}
+              })();
+            `,
+          }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html: `

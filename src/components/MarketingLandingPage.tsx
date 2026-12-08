@@ -95,6 +95,14 @@ function LandingContent() {
     }
   }, [isLoading, session, router]);
 
+  // Warm the /app chunk so the post-auth navigation is instant. Only done
+  // when a session token exists — anonymous visitors shouldn't pay for it.
+  useEffect(() => {
+    if (hasStoredSupabaseToken()) {
+      router.prefetch("/app");
+    }
+  }, [router]);
+
   // Fail-safe for landing page: max 800ms spinner wait if stored token is pending verification
   useEffect(() => {
     if (!isLoading) return;

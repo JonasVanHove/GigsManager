@@ -44,6 +44,7 @@ prisma/dev.db-journal
 
 # generated files
 src/lib/version.ts
+/generated/
 
 # test results & reports
 /playwright-report/

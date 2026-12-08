@@ -204,7 +204,7 @@ SUPABASE_SERVICE_ROLE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
 <details>
 <summary><b>Click to expand Resend + Webhook setup</b></summary>
 
-GigsManager includes professional branded emails out of the box. Follow [EMAIL_SETUP_GUIDE.md](EMAIL_SETUP_GUIDE.md) for:
+GigsManager includes professional branded emails out of the box. Follow [docs/EMAIL_SETUP_GUIDE.md](docs/EMAIL_SETUP_GUIDE.md) for:
 
 - ✅ Resend API key setup (100 free emails/day)
 - ✅ Supabase webhook configuration
@@ -316,7 +316,8 @@ GigsManager/
 │   └── keepalive.yml            # Database keep-alive cron
 ├── public/
 │   └── favicon.png              # GM branded favicon
-├── EMAIL_SETUP_GUIDE.md         # Complete email setup guide
+├── docs/                        # Feature guides, audits & setup docs
+│   └── EMAIL_SETUP_GUIDE.md     # Complete email setup guide
 ├── netlify.toml                 # Netlify build config
 └── package.json                 # Dependencies + scripts
 ```
@@ -530,7 +531,7 @@ Built with amazing open-source projects:
 
 ## 📞 Support
 
-- **Documentation:** [EMAIL_SETUP_GUIDE.md](EMAIL_SETUP_GUIDE.md)
+- **Documentation:** [docs/EMAIL_SETUP_GUIDE.md](docs/EMAIL_SETUP_GUIDE.md)
 - **Issues:** [GitHub Issues](https://github.com/JonasVanHove/GigsManager/issues)
 - **Live Demo:** [gigsmanager.netlify.app](https://gigsmanager.netlify.app)
 

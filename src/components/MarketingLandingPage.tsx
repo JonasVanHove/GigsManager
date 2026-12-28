@@ -81,8 +81,13 @@ function LandingContent() {
   const [showDonationModal, setShowDonationModal] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [authTimeout, setAuthTimeout] = useState(false);
+  const [hasStoredToken, setHasStoredToken] = useState(false);
   // Landing nav collapses below `sm`; the hamburger owns the overflow links.
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setHasStoredToken(hasStoredSupabaseToken());
+  }, []);
 
   useEffect(() => {
     if (searchParams.get("auth") === "1") setShowAuth(true);
@@ -125,8 +130,8 @@ function LandingContent() {
   // Determine if we should show the loading spinner:
   // Show spinner ONLY when authenticated user is redirecting, or when checking an existing stored token within 800ms.
   // Unauthenticated users (no stored token) see the landing page instantly without spinner.
-  const hasToken = typeof window !== "undefined" ? hasStoredSupabaseToken() : false;
-  const shouldShowSpinner = isRedirecting || (isLoading && hasToken && !authTimeout && !session?.user);
+  const shouldShowSpinner =
+    isRedirecting || (isLoading && hasStoredToken && !authTimeout && !session?.user);
 
   if (shouldShowSpinner) {
     return (

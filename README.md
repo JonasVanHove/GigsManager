@@ -430,7 +430,7 @@ npm run db:reset         # Reset DB + re-seed
 # Versioning & releases
 npm run release:auto     # Auto-detect bump via conventional commits
 npm run release:auto:dry # Preview next bump without committing/tagging
-npm run release:patch    # Bug fixes (1.50.0 → 1.50.1)
+npm run release:patch    # Bug fixes (1.50.1 → 1.50.2)
 npm run release:minor    # New features
 npm run release:major    # Breaking changes
 npm run smoke            # Post-deploy smoke checks

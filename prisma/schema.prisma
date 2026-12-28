@@ -212,6 +212,7 @@ model User {
   songs            songs[]
   notes            PhotoNote[]
   apiTokens        ApiToken[]
+  sentBandInvites  BandInvite[]
 }
 
 model PhotoNote {
@@ -581,6 +582,24 @@ model bands {
   updatedAt DateTime? @default(now()) @db.Timestamptz(6)
   setlists  Setlist[]
   gigs      Gig[]
+  invites   BandInvite[]
+}
+
+model BandInvite {
+  id              String   @id @default(cuid())
+  bandId          String
+  invitedEmail    String
+  tokenHash       String   @unique
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  revokedAt       DateTime?
+  createdByUserId String
+  createdAt       DateTime @default(now())
+  band            bands    @relation(fields: [bandId], references: [id], onDelete: Cascade)
+  createdBy       User     @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+
+  @@index([bandId, invitedEmail])
+  @@index([expiresAt])
 }
 
 model song_attachments {

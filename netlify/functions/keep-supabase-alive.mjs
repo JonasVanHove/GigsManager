@@ -20,42 +20,89 @@ const HEALTHCHECK_URL =
   process.env.KEEP_ALIVE_URL || "https://gigsmanager.netlify.app/api/health";
 
 function projectRef() {
-  const ref = SUPABASE_URL.replace(/^https?:\/\//, "").split(".")[0];
-  return ref;
+  try {
+    return new URL(SUPABASE_URL).hostname.split(".")[0];
+  } catch {
+    return "";
+  }
 }
 
-async function queryDatabase() {
-  if (!SUPABASE_URL || !API_KEY) return false;
-  try {
-    const url = `${SUPABASE_URL}/rest/v1/bands?select=id&limit=1`;
-    const res = await fetch(url, {
-      headers: { apikey: API_KEY, Authorization: `Bearer ${API_KEY}` },
-    });
-    return res.status === 200 || res.status === 206;
-  } catch {
-    return false;
+async function queryDatabase({ attempts = 3 } = {}) {
+  if (!SUPABASE_URL || !API_KEY) {
+    console.error("keep-supabase-alive: missing Supabase URL or API key");
+    return { ok: false, status: null };
   }
+
+  const url = `${SUPABASE_URL.replace(/\/+$/, "")}/rest/v1/bands?select=id&limit=1`;
+  let lastStatus = null;
+
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { apikey: API_KEY, Authorization: `Bearer ${API_KEY}` },
+        signal: AbortSignal.timeout(15000),
+      });
+      lastStatus = res.status;
+      console.log(`keep-supabase-alive: PostgREST attempt ${attempt}/${attempts} HTTP ${res.status}`);
+      if (res.status === 200 || res.status === 206) {
+        return { ok: true, status: res.status };
+      }
+      if (res.status < 500 && res.status !== 429) {
+        return { ok: false, status: res.status };
+      }
+    } catch (error) {
+      console.warn("keep-supabase-alive: PostgREST request failed", {
+        attempt,
+        error: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
+
+    if (attempt < attempts) await sleep(2000);
+  }
+
+  return { ok: false, status: lastStatus };
 }
 
 async function pingHealth() {
   try {
-    const res = await fetch(HEALTHCHECK_URL);
-    if (!res.ok) return false;
+    const res = await fetch(HEALTHCHECK_URL, {
+      signal: AbortSignal.timeout(15000),
+    });
+    console.log(`keep-supabase-alive: health endpoint HTTP ${res.status}`);
+    if (!res.ok) return { ok: false, status: res.status };
     const body = await res.json();
-    return body.status === "healthy" && body.database === "connected";
-  } catch {
-    return false;
+    return {
+      ok: body.status === "healthy" && body.database === "connected",
+      status: res.status,
+    };
+  } catch (error) {
+    console.warn("keep-supabase-alive: health endpoint request failed", {
+      error: error instanceof Error ? error.name : "UnknownError",
+    });
+    return { ok: false, status: null };
   }
 }
 
 async function restoreProject() {
   const ref = projectRef();
-  if (!ref || !ACCESS_TOKEN) return false;
-  const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/restore`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${ACCESS_TOKEN}` },
-  });
-  return res.ok;
+  if (!ref || !ACCESS_TOKEN) {
+    console.warn("keep-supabase-alive: restore skipped; project URL or SUPABASE_ACCESS_TOKEN is missing");
+    return false;
+  }
+  try {
+    const res = await fetch(`https://api.supabase.com/v1/projects/${ref}/restore`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${ACCESS_TOKEN}` },
+      signal: AbortSignal.timeout(30000),
+    });
+    console.log(`keep-supabase-alive: restore request HTTP ${res.status}`);
+    return res.ok;
+  } catch (error) {
+    console.error("keep-supabase-alive: restore request failed", {
+      error: error instanceof Error ? error.name : "UnknownError",
+    });
+    return false;
+  }
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -63,9 +110,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const handler = async () => {
   const steps = {};
 
-  steps.databaseQuery = await queryDatabase();
-  if (!steps.databaseQuery) {
-    steps.healthEndpoint = await pingHealth();
+  let query = await queryDatabase();
+  steps.databaseQuery = query.ok;
+  steps.databaseQueryHttpStatus = query.status;
+  if (!query.ok) {
+    const health = await pingHealth();
+    steps.healthEndpoint = health.ok;
+    steps.healthEndpointHttpStatus = health.status;
   }
 
   if (!steps.databaseQuery && !steps.healthEndpoint) {
@@ -74,13 +125,15 @@ export const handler = async () => {
       // Restore is asynchronous — give PostgREST a few minutes to come back.
       for (let i = 0; i < 15 && !steps.databaseQuery; i++) {
         await sleep(20000);
-        steps.databaseQuery = await queryDatabase();
+        query = await queryDatabase({ attempts: 1 });
+        steps.databaseQuery = query.ok;
+        steps.databaseQueryHttpStatus = query.status;
       }
     }
   }
 
   const ok = Boolean(steps.databaseQuery || steps.healthEndpoint);
-  console.log("keep-supabase-alive", JSON.stringify({ ...steps, ok }));
+  console.log("keep-supabase-alive: completed", JSON.stringify({ ...steps, ok }));
 
   return {
     statusCode: ok ? 200 : 500,

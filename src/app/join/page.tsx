@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import { Icons } from "@/components/Icons";
@@ -9,6 +9,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { LandingLanguageProvider } from "@/components/LandingLanguageProvider";
 import { useLandingLanguage } from "@/lib/landing-i18n";
 import { AI_BOX, AI_BOX_TEXT } from "@/lib/ai-ui";
+import { getInviteAuthAccountUrl } from "@/lib/invite-auth-redirect";
 
 type InvitePreview = {
   band: { id: string; name: string; color: string | null; logoUrl: string | null };
@@ -18,7 +19,7 @@ type InvitePreview = {
 const CODE_LENGTH = 6;
 
 /** Same alphabet the server generates with; mirrored here to validate input. */
-const CODE_PATTERN = /^[A-Z2-9]{1,6}$/;
+const CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{1,6}$/;
 
 function normalizeCode(input: string): string {
   return input.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -27,15 +28,17 @@ function normalizeCode(input: string): string {
 function JoinContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { getAccessToken, session, isLoading } = useAuth();
+  const { getAccessToken, session, isLoading, signOut } = useAuth();
   const { copy: t } = useLandingLanguage();
 
   const initialCode = normalizeCode(searchParams.get("code") || "");
+  const inviteToken = searchParams.get("token") || "";
   const [code, setCode] = useState(initialCode);
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState("");
+  const [wrongAccount, setWrongAccount] = useState(false);
 
   const copy = {
     ...t.join,
@@ -43,11 +46,11 @@ function JoinContent() {
   };
 
   const loadPreview = useCallback(
-    async (value: string) => {
+    async (value: string, tokenValue = "") => {
       setError("");
       setPreview(null);
-      if (value.length !== CODE_LENGTH) return;
-      if (!CODE_PATTERN.test(value)) {
+      if (!tokenValue && value.length !== CODE_LENGTH) return;
+      if (!tokenValue && !CODE_PATTERN.test(value)) {
         setError(copy.invalidCode);
         return;
       }
@@ -55,13 +58,22 @@ function JoinContent() {
       setPreviewing(true);
       try {
         const token = await getAccessToken();
-        if (!token) return;
-        const res = await fetch(`/api/bands/invite?code=${encodeURIComponent(value)}`, {
-          headers: { Authorization: `Bearer ${token}` },
+        const query = tokenValue
+          ? `token=${encodeURIComponent(tokenValue)}`
+          : `code=${encodeURIComponent(value)}`;
+        const res = await fetch(`/api/bands/invite?${query}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          cache: "no-store",
         });
         const body = await res.json().catch(() => null);
         if (!res.ok) {
-          setError(body?.error || copy.unknownCode);
+          setError(
+            res.status === 409
+              ? copy.usedInvite
+              : res.status === 410
+                ? copy.expiredInvite
+                : copy.unknownCode
+          );
           return;
         }
         setPreview(body as InvitePreview);
@@ -71,32 +83,45 @@ function JoinContent() {
         setPreviewing(false);
       }
     },
-    [getAccessToken]
+    [copy.expiredInvite, copy.invalidCode, copy.unknownCode, copy.usedInvite, getAccessToken]
   );
 
   // Arriving from a scanned QR link pre-fills and immediately checks the code.
   useEffect(() => {
-    if (initialCode.length === CODE_LENGTH) void loadPreview(initialCode);
-  }, [initialCode, loadPreview]);
+    if (inviteToken) void loadPreview("", inviteToken);
+    else if (initialCode.length === CODE_LENGTH) void loadPreview(initialCode);
+  }, [initialCode, inviteToken, loadPreview]);
 
-  async function handleJoin() {
-    if (!preview) return;
+  const handleJoin = useCallback(async () => {
+    if (!preview || !session) return;
     setJoining(true);
     setError("");
     try {
-      const token = await getAccessToken();
-      if (!token) return;
+      const accessToken = await getAccessToken();
+      if (!accessToken) {
+        setError(copy.needAccount);
+        return;
+      }
       const res = await fetch("/api/bands/join", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${accessToken}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify(inviteToken ? { token: inviteToken } : { code }),
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(body?.error || copy.unknownCode);
+        if (res.status === 403 && inviteToken) {
+          setWrongAccount(true);
+          setError(copy.wrongAccount);
+        } else if (res.status === 409) {
+          setError(copy.usedInvite);
+        } else if (res.status === 410) {
+          setError(copy.expiredInvite);
+        } else {
+          setError(body?.error || copy.unknownCode);
+        }
         return;
       }
       // Force refresh to ensure Next.js revalidates and fetches fresh data
@@ -107,10 +132,20 @@ function JoinContent() {
     } finally {
       setJoining(false);
     }
-  }
+  }, [code, copy.expiredInvite, copy.needAccount, copy.unknownCode, copy.usedInvite, copy.wrongAccount, getAccessToken, inviteToken, preview, router, session]);
+
+  const autoAccepting = useRef(false);
+  useEffect(() => {
+    if (!inviteToken || !session || !preview || preview.alreadyMember || autoAccepting.current) {
+      return;
+    }
+    autoAccepting.current = true;
+    void handleJoin();
+  }, [handleJoin, inviteToken, preview, session]);
 
   const codeComplete = code.length === CODE_LENGTH;
-  const canSubmit = codeComplete && Boolean(preview) && !previewing;
+  const canSubmit = (codeComplete || Boolean(inviteToken)) && Boolean(preview) && !previewing;
+  const accountUrl = getInviteAuthAccountUrl(inviteToken, code);
 return (
     <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-10 text-white">
       <div className="w-full max-w-sm">
@@ -135,13 +170,13 @@ return (
             </p>
           )}
 
-          <label
+          {!inviteToken && <label
             htmlFor="join-code"
             className="mb-2 block text-xs font-medium uppercase tracking-wide text-slate-400"
           >
             {copy.codeLabel}
-          </label>
-          <input
+          </label>}
+          {!inviteToken && <input
             id="join-code"
             data-testid="join-code-input"
             value={code}
@@ -156,7 +191,7 @@ return (
             spellCheck={false}
             inputMode="text"
             className={`${AI_BOX_TEXT} rounded-xl border border-white/15 bg-slate-900/60 px-4 py-3 text-center font-mono text-2xl font-bold tracking-[0.35em] text-white placeholder:text-slate-600 focus:border-brand-400 focus:outline-none`}
-          />
+          />}
 
           {previewing && (
             <p className="mt-3 flex items-center justify-center gap-2 text-xs text-slate-400">
@@ -172,6 +207,20 @@ return (
             >
               {error}
             </p>
+          )}
+
+          {wrongAccount && session && (
+            <button
+              type="button"
+              onClick={async () => {
+                await signOut();
+                router.push(accountUrl);
+              }}
+              data-testid="join-switch-account"
+              className="touch-target mt-3 flex min-h-[44px] w-full items-center justify-center rounded-xl border border-white/20 px-4 py-2 text-sm font-semibold text-white"
+            >
+              {copy.switchAccount}
+            </button>
           )}
 
           {preview && (
@@ -197,7 +246,7 @@ return (
             >
               {copy.goToDashboard}
             </button>
-          ) : (
+          ) : session ? (
             <button
               type="button"
               onClick={() => void handleJoin()}
@@ -207,6 +256,15 @@ return (
             >
               {joining && <Icons.Spinner className="h-4 w-4 animate-spin" />}
               {joining ? copy.joining : copy.cta}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => router.push(accountUrl)}
+              data-testid="join-auth-cta"
+              className="touch-target mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700"
+            >
+              {copy.authCta}
             </button>
           )}
         </div>

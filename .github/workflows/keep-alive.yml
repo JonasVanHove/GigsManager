@@ -17,6 +17,13 @@ name: Keep Supabase awake
 # Note: GitHub disables *scheduled* workflows after 60 days without repository
 # activity. Push something (or run this job by hand) before then, otherwise the
 # schedule silently stops and Supabase pauses a week later.
+#
+# Configure Actions:
+#  - Secret SUPABASE_SERVICE_ROLE_KEY (preferred) or SUPABASE_ANON_KEY for
+#    the direct PostgREST query.
+#  - Optional secret SUPABASE_ACCESS_TOKEN for automatic project restoration.
+#  - Optional variables SUPABASE_URL and KEEP_ALIVE_URL to override the
+#    production defaults below.
 
 on:
   schedule:

@@ -152,6 +152,64 @@ test('accepting an invitation from the QR link shows the band and joins', async 
     await joinPage.close();
   });
 
+  test('previews a share-link invite while signed out and keeps it through auth', async ({ page, browser }) => {
+    const inviteTab = await openInviteDialog(page);
+    await expect(inviteTab.getByTestId('band-invite-code')).toBeVisible({ timeout: 30_000 });
+    const inviteCode = ((await inviteTab.getByTestId('band-invite-code').textContent()) ?? '').trim();
+    await inviteTab.close();
+
+    const guestContext = await browser.newContext({ viewport: MOBILE });
+    try {
+      const guest = await guestContext.newPage();
+      await guest.goto(`/join?code=${inviteCode}`);
+      await expect(guest.getByTestId('join-preview')).toBeVisible({ timeout: 30_000 });
+      await expect(guest.getByTestId('join-auth-cta')).toBeVisible();
+      await guest.getByTestId('join-auth-cta').click();
+      await expect(guest).toHaveURL(/\/\?auth=1&next=/);
+      await expect(guest.locator('#login-email')).toBeVisible({ timeout: 30_000 });
+      expect(new URL(guest.url()).searchParams.get('next')).toBe(`/join?code=${inviteCode}`);
+      const appOrigin = new URL(guest.url()).origin;
+
+      let signupUrl = '';
+      await guest.route('**/auth/v1/signup*', async (route) => {
+        signupUrl = route.request().url();
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 'invite-signup-user',
+            aud: 'authenticated',
+            role: 'authenticated',
+            email: 'new-bandmate@example.test',
+            app_metadata: { provider: 'email', providers: ['email'] },
+            user_metadata: {},
+            identities: [{
+              identity_id: 'invite-signup-identity',
+              id: 'invite-signup-user',
+              user_id: 'invite-signup-user',
+              identity_data: { email: 'new-bandmate@example.test' },
+              provider: 'email',
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            }],
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          }),
+        });
+      });
+      await guest.getByRole('button', { name: 'Create Account', exact: true }).first().click();
+      await guest.locator('#login-email').fill('new-bandmate@example.test');
+      await guest.locator('input[type="password"]').fill('strong-pass-123');
+      await guest.getByRole('button', { name: 'Create Account', exact: true }).last().click();
+      await expect(guest.getByText(/confirmation email/i)).toBeVisible({ timeout: 30_000 });
+      expect(new URL(signupUrl).searchParams.get('redirect_to')).toBe(
+        `${appOrigin}/join?code=${inviteCode}`,
+      );
+    } finally {
+      await guestContext.close();
+    }
+  });
+
   test('the join screen fits a 375px viewport', async ({ page }) => {
     await signIn(page);
     const joinPage = await workTab(page, '/join');

@@ -18,6 +18,10 @@ const PINNED_STORE = "pinned_setlists";
 
 /** A setlist explicitly pinned for offline use ("Offline Opslaan"). */
 export interface PinnedSetlistRecord {
+  /** Account that pinned this snapshot; keeps local offline data isolated. */
+  accountId: string;
+  /** The server-side setlist id, separate from the account-scoped store key. */
+  setlistId: string;
   id: string;
   pinnedAt: string;
   /** Raw /api/setlists payload entry (includes items, gigs, description meta). */
@@ -126,16 +130,18 @@ export function getPinnedSetlist(id: string): Promise<PinnedSetlistRecord | null
   return withStore<PinnedSetlistRecord>(PINNED_STORE, "readonly", (store) => store.get(id));
 }
 
-export async function getPinnedSetlists(): Promise<PinnedSetlistRecord[]> {
+export async function getPinnedSetlists(accountId?: string): Promise<PinnedSetlistRecord[]> {
   const all = await withStore<PinnedSetlistRecord[]>(
     PINNED_STORE,
     "readonly",
     (store) => store.getAll(),
   );
-  return Array.isArray(all) ? all : [];
+  return Array.isArray(all)
+    ? all.filter((record) => Boolean(accountId) && record.accountId === accountId)
+    : [];
 }
 
-export async function getPinnedSetlistIds(): Promise<Set<string>> {
-  const records = await getPinnedSetlists();
-  return new Set(records.map((record) => record.id));
+export async function getPinnedSetlistIds(accountId?: string): Promise<Set<string>> {
+  const records = await getPinnedSetlists(accountId);
+  return new Set(records.map((record) => record.setlistId));
 }

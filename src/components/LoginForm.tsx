@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Icons } from "./Icons";
 import { useAuth } from "./AuthProvider";
 import type { SignUpResult } from "./AuthProvider";
+import { getAuthSignupEmailRedirect } from "@/lib/invite-auth-redirect";
 
 const REMEMBERED_EMAIL_KEY = "gigsmanager:remembered-email";
 
@@ -49,7 +50,7 @@ function friendlyAuthError(raw: string, isSignUp: boolean): string {
   return isSignUp ? `Registreren mislukt: ${raw}` : `Inloggen mislukt: ${raw}`;
 }
 
-export function LoginForm() {
+export function LoginForm({ returnTo = "/app" }: { returnTo?: string }) {
   const { signIn, signUp, isLoading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -100,7 +101,8 @@ export function LoginForm() {
 
     try {
       if (isSignUp) {
-        const result: SignUpResult = await signUp(email.trim(), password);
+        const destination = getAuthSignupEmailRedirect(returnTo, window.location.origin);
+        const result: SignUpResult = await signUp(email.trim(), password, destination);
 
         if (result === "confirm-email") {
           setSuccessMsg(
@@ -174,7 +176,7 @@ export function LoginForm() {
           />
           {!isSignUp && email.trim() && (
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Onthouden — alleen je wachtwoord is nog nodig.
+              Email saved — enter your password to sign in.
             </p>
           )}
         </div>
@@ -250,7 +252,7 @@ export function LoginForm() {
 
         {!isSignUp && canQuickSignIn && (
           <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-            Je e-mailadres is onthouden — één klik of Enter volstaat.
+            Email remembered — one click or Enter will sign you in.
           </p>
         )}
       </form>

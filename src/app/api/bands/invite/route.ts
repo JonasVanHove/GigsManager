@@ -1,13 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getVerifiedUserIdFromHeader } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
-import { getOrCreateInviteCode, inviteLink, findBandByInviteCode } from "@/lib/band-invites";
+import {
+  getOrCreateInviteCode,
+  inviteLink,
+  findBandByInviteCode,
+  hashBandInviteToken,
+} from "@/lib/band-invites";
 import { isBandLeaderOrOwner } from "@/lib/band-sharing";
 
 export const runtime = "nodejs";
 
 /**
- * GET /api/bands/invite?code=XYZ123
+ * GET /api/bands/invite?code=XYZ123 or ?token=...
  *
  * Preview shown on the join screen before the user commits. Deliberately
  * exposes only the band's name and artwork — never its gig list, fees or the
@@ -15,20 +20,36 @@ export const runtime = "nodejs";
  */
 export async function GET(request: NextRequest) {
   try {
-    const userId = await getVerifiedUserIdFromHeader(request);
-    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
+    const token = request.nextUrl.searchParams.get("token") || "";
     const code = request.nextUrl.searchParams.get("code") || "";
-    const band = await findBandByInviteCode(code);
+    let band;
+    if (token) {
+      const invite = await prisma.bandInvite.findUnique({
+        where: { tokenHash: hashBandInviteToken(token) },
+        include: { band: { select: { id: true, name: true, color: true, logoUrl: true, userId: true } } },
+      });
+      if (!invite) return NextResponse.json({ error: "Unknown invitation" }, { status: 404 });
+      if (invite.acceptedAt) return NextResponse.json({ error: "This invitation has already been used" }, { status: 409 });
+      if (invite.revokedAt || invite.expiresAt <= new Date()) {
+        return NextResponse.json({ error: "This invitation has expired" }, { status: 410 });
+      }
+      band = invite.band;
+    } else {
+      band = await findBandByInviteCode(code);
+    }
     if (!band) {
       return NextResponse.json({ error: "Unknown invite code" }, { status: 404 });
     }
 
-    // getUserIdFromHeader yields the Supabase id; the Prisma row is keyed on it.
-    const viewer = await prisma.user.findUnique({
-      where: { supabaseId: userId },
-      select: { id: true },
-    });
+    const userId = await getVerifiedUserIdFromHeader(request);
+    // Invite previews contain only public band metadata, so guests may view
+    // them. Membership state is disclosed only to a verified signed-in user.
+    const viewer = userId
+      ? await prisma.user.findUnique({
+          where: { supabaseId: userId },
+          select: { id: true },
+        })
+      : null;
 
     // Already linked? Say so, so the UI can skip straight to the dashboard.
     const alreadyMember = viewer
@@ -38,10 +59,13 @@ export async function GET(request: NextRequest) {
         })
       : null;
 
-    return NextResponse.json({
-      band: { id: band.id, name: band.name, color: band.color, logoUrl: band.logoUrl },
-      alreadyMember: Boolean(alreadyMember),
-    });
+    return NextResponse.json(
+      {
+        band: { id: band.id, name: band.name, color: band.color, logoUrl: band.logoUrl },
+        alreadyMember: Boolean(alreadyMember),
+      },
+      { headers: { "Cache-Control": "private, no-store", Vary: "Authorization" } }
+    );
   } catch (error) {
     console.error("GET /api/bands/invite error:", error);
     return NextResponse.json({ error: "Failed to load invitation" }, { status: 500 });

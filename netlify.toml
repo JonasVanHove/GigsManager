@@ -55,8 +55,9 @@
 #
 # SUPABASE_ACCESS_TOKEN (optional, but recommended)
 #   - Personal access token for the Supabase Management API, used by
-#     scripts/prisma-migrate.mjs to restore a paused Free-plan project
-#     automatically mid-build. Without it the build only retries and then fails.
+#     scripts/prisma-migrate.mjs and the scheduled keep-alive function to
+#     restore a paused Free-plan project. Without it pings still run, but
+#     restoration must be started manually.
 #   - Source: Supabase Dashboard → Account → Access Tokens
 #
 # NEXT_PUBLIC_SUPABASE_URL
@@ -71,7 +72,16 @@
 #   - Supabase service role (SECRET - never expose)
 #   - Source: Supabase Dashboard → Settings → API → service_role key
 #
-# If any of these are missing, API routes will fail with 500 errors.
+# SUPABASE_URL (optional alias for NEXT_PUBLIC_SUPABASE_URL)
+# KEEP_ALIVE_URL (optional; defaults to https://gigsmanager.netlify.app/api/health)
+#   - The scheduled keep-alive also needs the project URL and either the
+#     service-role key or anon key above to run a direct PostgREST query.
+#   - Keep-alive schedule: daily at 17:17 UTC; /api/health independently runs
+#     SELECT 1 through Prisma as a fallback.
+#
+# DATABASE_URL, DIRECT_URL, and the Supabase project URL/anon key are required
+# for the matching app/build features. SUPABASE_ACCESS_TOKEN is optional and
+# only enables automatic restoration of a paused project.
 
 # ─── Next.js Runtime Plugin ──────────────────────────────────────────────────
 

@@ -1398,19 +1398,23 @@ export const openApiDocument = {
     "/api/bands/invite": {
       get: {
         tags: ["Bands"],
-        summary: "Preview a band invite code",
-        security: [{ bearerAuth: [] }],
+        summary: "Preview a public band invite code or personal invite token",
         parameters: [
           {
             in: "query",
             name: "code",
-            required: true,
+            schema: { type: "string" },
+          },
+          {
+            in: "query",
+            name: "token",
             schema: { type: "string" },
           },
         ],
         responses: {
-          "200": { description: "Band preview + alreadyMember flag" },
-          "401": { $ref: "#/components/parameters/Unauthorized" },
+          "200": { description: "Minimal band preview + alreadyMember flag" },
+          "409": { description: "Invitation already used" },
+          "410": { description: "Invitation expired or revoked" },
           "404": { $ref: "#/components/parameters/NotFound" },
         },
       },
@@ -1441,10 +1445,10 @@ export const openApiDocument = {
         },
       },
     },
-    "/api/bands/join": {
+    "/api/bands/email-invite": {
       post: {
         tags: ["Bands"],
-        summary: "Join a band via invite code",
+        summary: "Send a personal, expiring band invitation by email (leader/owner only)",
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
@@ -1452,12 +1456,39 @@ export const openApiDocument = {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["code"],
+                required: ["bandId", "email"],
+                properties: {
+                  bandId: { type: "string" },
+                  email: { type: "string", format: "email" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "Invitation created and email sent" },
+          "400": { $ref: "#/components/parameters/BadRequest" },
+          "401": { $ref: "#/components/parameters/Unauthorized" },
+          "403": { $ref: "#/components/parameters/Forbidden" },
+          "404": { $ref: "#/components/parameters/NotFound" },
+          "502": { description: "Invitation created, but email delivery failed; use the returned link" },
+        },
+      },
+    },
+    "/api/bands/join": {
+      post: {
+        tags: ["Bands"],
+        summary: "Accept a band invite code or email-bound invitation token",
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
                 properties: {
                   code: { type: "string" },
-                  name: { type: "string" },
-                  email: { type: "string" },
-                  phone: { type: "string" },
+                  token: { type: "string" },
                 },
               },
             },
@@ -1467,6 +1498,9 @@ export const openApiDocument = {
           "200": { description: "Joined" },
           "400": { $ref: "#/components/parameters/BadRequest" },
           "401": { $ref: "#/components/parameters/Unauthorized" },
+          "403": { $ref: "#/components/parameters/Forbidden" },
+          "409": { description: "Invitation already used" },
+          "410": { description: "Invitation expired or revoked" },
           "404": { $ref: "#/components/parameters/NotFound" },
         },
       },

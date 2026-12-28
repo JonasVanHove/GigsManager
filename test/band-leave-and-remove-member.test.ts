@@ -77,6 +77,10 @@ describe("Band membership management (Leave band & Remove member)", () => {
           gigId: { in: ["gig-1", "gig-2"] },
         },
       });
+      const { invalidateCache } = await import("@/lib/cache");
+      expect(invalidateCache).toHaveBeenCalledWith("user-1:band-members");
+      expect(invalidateCache).toHaveBeenCalledWith("gigs:user-1:");
+      expect(invalidateCache).toHaveBeenCalledWith("user-1:setlists");
     });
 
     it("rejects leaving if user is not in the band", async () => {
@@ -187,6 +191,11 @@ describe("Band membership management (Leave band & Remove member)", () => {
           isLeader: false,
         },
       });
+      expect(response.headers.get("Cache-Control")).toContain("no-store");
+      const { invalidateCache } = await import("@/lib/cache");
+      expect(invalidateCache).toHaveBeenCalledWith("user-charlie:band-members");
+      expect(invalidateCache).toHaveBeenCalledWith("gigs:user-charlie:");
+      expect(invalidateCache).toHaveBeenCalledWith("user-charlie:setlists");
     });
 
     it("forbids a non-leader from removing other members", async () => {

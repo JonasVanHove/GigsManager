@@ -224,16 +224,18 @@ export async function DELETE(
     });
 
     invalidateCache(`${viewer.id}:band-members`);
-    invalidateCache(`${viewer.id}:gigs`);
+    invalidateCache(`gigs:${viewer.id}:`);
+    invalidateCache(`${viewer.id}:setlists`);
     if (targetMember.userId) {
       invalidateCache(`${targetMember.userId}:band-members`);
-      invalidateCache(`${targetMember.userId}:gigs`);
+      invalidateCache(`gigs:${targetMember.userId}:`);
+      invalidateCache(`${targetMember.userId}:setlists`);
     }
 
     return NextResponse.json({
       success: true,
       message: `Removed ${targetMember.name} from ${band.name}`,
-    });
+    }, { headers: { "Cache-Control": "private, no-store", Vary: "Authorization" } });
   } catch (error) {
     console.error(`DELETE /api/bands/${params.id}/members error:`, error);
     return NextResponse.json(

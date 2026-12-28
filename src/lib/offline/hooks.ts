@@ -77,7 +77,13 @@ async function waitForToken(getAccessToken: TokenGetter): Promise<string | null>
   return null;
 }
 
-export function useOfflineCollection<T>(store: string, url: string, getAccessToken: TokenGetter) {
+export function useOfflineCollection<T>(
+  store: string,
+  url: string,
+  getAccessToken: TokenGetter,
+  userId?: string
+) {
+  const payloadKey = userId ? `${store}:${userId}` : `${store}:anonymous`;
   const tokenRef = useRef(getAccessToken);
   useEffect(() => {
     tokenRef.current = getAccessToken;
@@ -100,7 +106,7 @@ export function useOfflineCollection<T>(store: string, url: string, getAccessTok
       if (available) {
         return fetchCollection();
       }
-      const cached = await getPayload<T>(store);
+      const cached = await getPayload<T>(payloadKey);
       return { data: cached, fromCache: cached !== null };
     }
 
@@ -112,43 +118,45 @@ export function useOfflineCollection<T>(store: string, url: string, getAccessTok
       if (response.ok) {
         const data = (await response.json()) as T;
         // Shadow copy: best-effort, never blocks or breaks the load.
-        void savePayload(store, data).catch(() => {});
+        void savePayload(payloadKey, data).catch(() => {});
         return { data, fromCache: false };
       }
 
       // Gateway/server trouble (5xx) may still mean "no connectivity" —
       // degrade to the cached copy instead of failing the gig view.
       if (response.status >= 500) {
-        const cached = await getPayload<T>(store);
+        const cached = await getPayload<T>(payloadKey);
         if (cached !== null) return { data: cached, fromCache: true };
       }
 
       return { data: null, fromCache: false };
     } catch {
       // Network error / offline -> IndexedDB fallback, seamlessly.
-      const cached = await getPayload<T>(store);
+      const cached = await getPayload<T>(payloadKey);
       return { data: cached, fromCache: cached !== null };
     }
-  }, [store, url]);
+  }, [payloadKey, url]);
 
   const isOffline = useOnlineStatus() === false;
   return { fetchCollection, isOffline };
 }
 
 /** Offline-aware `/api/songs?includeAttachments=true` collection. */
-export function useOfflineSongs<T = unknown>(getAccessToken: TokenGetter) {
+export function useOfflineSongs<T = unknown>(getAccessToken: TokenGetter, userId?: string) {
   return useOfflineCollection<T[]>(
     "songs",
     "/api/songs?includeAttachments=true",
     getAccessToken,
+    userId,
   );
 }
 
 /** Offline-aware `/api/setlists` collection (includes items + gigs). */
-export function useOfflineSetlists<T = unknown>(getAccessToken: TokenGetter) {
+export function useOfflineSetlists<T = unknown>(getAccessToken: TokenGetter, userId?: string) {
   return useOfflineCollection<T[]>(
     "setlists",
     "/api/setlists",
     getAccessToken,
+    userId,
   );
 }

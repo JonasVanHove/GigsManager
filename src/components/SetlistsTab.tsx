@@ -362,10 +362,11 @@ export default function SetlistsTab() {
   const [notes, setNotes] = useState<LinkedNote[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<StoredSetlist | null>(null);
+  const accountId = session?.user?.id;
 
   // --- Offline support (IndexedDB) ------------------------------------------
-  const { fetchCollection: fetchSongsCollection } = useOfflineSongs<ApiSongRow>(getAccessToken);
-  const { fetchCollection: fetchSetlistsCollection } = useOfflineSetlists<ApiSetlistRow>(getAccessToken);
+  const { fetchCollection: fetchSongsCollection } = useOfflineSongs<ApiSongRow>(getAccessToken, accountId);
+  const { fetchCollection: fetchSetlistsCollection } = useOfflineSetlists<ApiSetlistRow>(getAccessToken, accountId);
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(new Set());
   const [pinningId, setPinningId] = useState<string | null>(null);
   const rawSongsRef = useRef<ApiSongRow[] | null>(null);
@@ -794,7 +795,7 @@ export default function SetlistsTab() {
       if (offlineData) {
         // Serving from IndexedDB: restore the pinned item attachments that
         // are normally fetched lazily per item while online.
-        const pinnedRecords = await getPinnedSetlists();
+        const pinnedRecords = await getPinnedSetlists(accountId);
         setItemAttachments((prev) => {
           const merged = new Map(prev);
           pinnedRecords.forEach((record) => {
@@ -807,7 +808,7 @@ export default function SetlistsTab() {
           return merged;
         });
       }
-      void getPinnedSetlistIds().then((ids) => setPinnedIds(ids));
+      void getPinnedSetlistIds(accountId).then((ids) => setPinnedIds(ids));
 
       if (!selectedId && hydratedSetlists.length > 0) {
         // Prefer the setlist requested via URL (e.g. from a gig card deep link).
@@ -845,7 +846,7 @@ export default function SetlistsTab() {
     } finally {
       setLoading(false);
     }
-  }, [getAccessToken, loadNotes, session?.user, selectedId, toast, t, fetchSongsCollection, fetchSetlistsCollection, router]);
+  }, [accountId, getAccessToken, loadNotes, session?.user, selectedId, toast, t, fetchSongsCollection, fetchSetlistsCollection, router]);
 
   useEffect(() => {
     loadData();
@@ -853,7 +854,7 @@ export default function SetlistsTab() {
 
   const handlePinForOffline = useCallback(async () => {
     const setlistId = draft?.id || selectedId;
-    if (!setlistId) return;
+    if (!setlistId || !accountId) return;
     const raw = rawSetlistsRef.current?.find((entry) => entry.id === setlistId);
     if (!raw) return;
     setPinningId(setlistId);
@@ -864,6 +865,7 @@ export default function SetlistsTab() {
       });
       await pinSetlistForOffline({
         id: setlistId,
+        accountId,
         setlist: raw,
         itemAttachments: attachments,
         songs: rawSongsRef.current || [],
@@ -876,13 +878,13 @@ export default function SetlistsTab() {
     } finally {
       setPinningId(null);
     }
-  }, [draft?.id, selectedId, itemAttachments, toast, t]);
+  }, [accountId, draft?.id, selectedId, itemAttachments, toast, t]);
 
   const handleUnpinFromOffline = useCallback(async () => {
     const setlistId = draft?.id || selectedId;
-    if (!setlistId) return;
+    if (!setlistId || !accountId) return;
     try {
-      await unpinSetlistFromOffline(setlistId);
+      await unpinSetlistFromOffline(setlistId, accountId);
       setPinnedIds((prev) => {
         const next = new Set(prev);
         next.delete(setlistId);
@@ -891,7 +893,7 @@ export default function SetlistsTab() {
     } catch (err) {
       console.error('[SetlistsTab] offline unpin failed:', err);
     }
-  }, [draft?.id, selectedId]);
+  }, [accountId, draft?.id, selectedId]);
 
   /**
    * Stage-ready setlist & chord sheet PDF export / print view.

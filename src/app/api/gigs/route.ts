@@ -112,29 +112,6 @@ async function safeMeasureAsync(name: string, fn: () => Promise<any>, metadata?:
   }
 }
 
-async function safeGetCacheEntry(key: string) {
-  try {
-    const mod = await import("@/lib/cache");
-    if (mod?.getCacheEntry && typeof mod.getCacheEntry === "function") {
-      return mod.getCacheEntry(key);
-    }
-  } catch (err) {
-    console.warn("[Gigs] Cache read failed:", err instanceof Error ? err.message : String(err));
-  }
-  return null;
-}
-
-async function safeSetCacheEntry(key: string, value: any, ttl: number) {
-  try {
-    const mod = await import("@/lib/cache");
-    if (mod?.setCacheEntry && typeof mod.setCacheEntry === "function") {
-      return mod.setCacheEntry(key, value, ttl);
-    }
-  } catch (err) {
-    console.warn("[Gigs] Cache write failed:", err instanceof Error ? err.message : String(err));
-  }
-}
-
 async function safeInvalidateCache(pattern: string) {
   try {
     const mod = await import("@/lib/cache");
@@ -144,10 +121,6 @@ async function safeInvalidateCache(pattern: string) {
   } catch (err) {
     console.warn("[Gigs] Cache invalidation failed:", err instanceof Error ? err.message : String(err));
   }
-}
-
-function getCacheKey(userId: string, type: string, params: any) {
-  return `${type}:${userId}:${JSON.stringify(params)}`;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -313,17 +286,8 @@ export async function GET(request: NextRequest) {
     const userId = authResult.userId;
     console.log("[GET /api/gigs] ✓ Auth successful, userId:", userId);
 
-    // 5. Check cache
-    const cacheKey = getCacheKey(userId, "gigs", { take, skip });
-    const requestCacheControl = request.headers.get("cache-control") || "";
-    const bypassCache = /no-cache|no-store/i.test(requestCacheControl);
-    const cached = bypassCache ? null : await safeGetCacheEntry(cacheKey);
-    if (cached) {
-      console.log("[GET /api/gigs] ✓ Cache hit, returning cached data");
-      return NextResponse.json(cached, { headers: { "Cache-Control": "private, max-age=15", Vary: "Authorization" } });
-    }
-
-    // 6. Query database
+    // Membership can change on another serverless instance at any time. Do not
+    // keep authorization-derived gig visibility in a process-local cache.
     try {
       console.log("[GET /api/gigs] Executing query with:", { userId, take, skip });
       
@@ -406,11 +370,8 @@ export async function GET(request: NextRequest) {
       const [gigs, total] = result;
       const payload = { data: gigs, total, take, skip };
 
-      // Cache the result
-      if (!bypassCache) await safeSetCacheEntry(cacheKey, payload, 15);
-
       console.log("[GET /api/gigs] ✓ Query successful, userId:", userId, "found", gigs.length, "gigs out of", total, "total");
-      return NextResponse.json(payload, { headers: { "Cache-Control": "private, max-age=15", Vary: "Authorization" } });
+      return NextResponse.json(payload, { headers: { "Cache-Control": "private, no-store", Vary: "Authorization" } });
     } catch (dbErr) {
       const errMsg = dbErr instanceof Error ? dbErr.message : String(dbErr);
       const errStack = dbErr instanceof Error ? dbErr.stack : "no stack";

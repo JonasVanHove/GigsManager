@@ -33,7 +33,7 @@ export function hasStoredSupabaseToken(): boolean {
 interface AuthContextType {
   session: AuthSession | null;
   isLoading: boolean;
-  signUp: (email: string, password: string) => Promise<SignUpResult>;
+  signUp: (email: string, password: string, emailRedirectTo?: string) => Promise<SignUpResult>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   getAccessToken: () => Promise<string | null>;
@@ -147,10 +147,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // -- Auth actions --------------------------------------------------------
 
   const signUp = useCallback(
-    async (email: string, password: string): Promise<SignUpResult> => {
+    async (
+      email: string,
+      password: string,
+      emailRedirectTo?: string
+    ): Promise<SignUpResult> => {
       const { data, error } = await supabaseClient.auth.signUp({
         email,
         password,
+        ...(emailRedirectTo ? { options: { emailRedirectTo } } : {}),
       });
 
       if (error) {

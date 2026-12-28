@@ -132,9 +132,13 @@ async function handleLeave(
     });
 
     invalidateCache(`${viewer.id}:band-members`);
-    invalidateCache(`${viewer.id}:gigs`);
+    invalidateCache(`gigs:${viewer.id}:`);
+    invalidateCache(`${viewer.id}:setlists`);
 
-    return NextResponse.json({ success: true, message: "Left band successfully" });
+    return NextResponse.json(
+      { success: true, message: "Left band successfully" },
+      { headers: { "Cache-Control": "private, no-store", Vary: "Authorization" } }
+    );
   } catch (error) {
     console.error(`POST /api/bands/${params.id}/leave error:`, error);
     return NextResponse.json(

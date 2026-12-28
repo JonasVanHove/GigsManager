@@ -1,6 +1,6 @@
 {
   "name": "gig-manager",
-  "version": "1.49.20",
+  "version": "1.50.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -10,6 +10,8 @@
     "db:generate": "prisma generate",
     "lint": "next lint",
     "test": "vitest run",
+    "test:keep-alive": "vitest run test/keep-alive.test.mjs",
+    "test:multiplayer-suite": "vitest run test/band-access.test.ts test/band-email-invites.test.ts test/band-invites.test.ts test/band-invite-preview.test.ts test/band-join-sync.test.ts test/band-leave-and-remove-member.test.ts test/band-list-sharing.test.ts test/band-roster-route.test.ts test/band-sharing.test.ts test/invite-auth-redirect.test.ts test/multiplayer-audit.test.ts test/offline-account-isolation.test.ts test/setlist-band-access.test.ts",
     "test:e2e": "playwright test",
     "e2e:setup": "node scripts/setup-e2e.mjs",
     "e2e:local-setup": "node scripts/setup-local-e2e.mjs",

@@ -42,6 +42,8 @@ export async function GET() {
       },
       latencyMs: dbLatencyMs,
       timestamp: new Date().toISOString(),
+    }, {
+      headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
     console.error("[Health Check] Error:", error);
@@ -49,10 +51,9 @@ export async function GET() {
       {
         status: "unhealthy",
         database: "disconnected",
-        error: error instanceof Error ? error.message : String(error),
         timestamp: new Date().toISOString(),
       },
-      { status: 503 }
+      { status: 503, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

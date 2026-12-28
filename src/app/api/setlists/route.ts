@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getOrCreateUser } from "@/lib/auth-helpers";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import { getCacheEntry, setCacheEntry, invalidateCache, getCacheKey, getApiCacheHeaders } from "@/lib/cache";
+import { invalidateCache } from "@/lib/cache";
+import { getBandAccess } from "@/lib/band-access";
 
 type SetlistItemInput = {
   type?: string;
@@ -67,12 +68,8 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const includeAttachments = searchParams.get("includeAttachments") === "true";
 
-    const cacheKey = getCacheKey(user.id, "setlists", { includeAttachments });
-    const cached = getCacheEntry<unknown[]>(cacheKey);
-    if (cached) {
-      return NextResponse.json(cached, { headers: getApiCacheHeaders(30, "HIT") });
-    }
-
+    // Band access changes across serverless instances; never serve an
+    // authorization-derived setlist snapshot from process-local memory.
     const myMemberships = await prisma.bandMember.findMany({
       where: { userId: user.id },
       select: { bands: true },
@@ -117,8 +114,7 @@ export async function GET(request: NextRequest) {
       orderBy: { updatedAt: "desc" },
     });
 
-    setCacheEntry(cacheKey, setlists, 30);
-    return NextResponse.json(setlists, { headers: getApiCacheHeaders(30, "MISS") });
+    return NextResponse.json(setlists, { headers: { "Cache-Control": "private, no-store", Vary: "Authorization" } });
   } catch (error) {
     console.error("GET /api/setlists error:", error);
     return NextResponse.json(
@@ -145,6 +141,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const bandId = body.bandId ? String(body.bandId) : null;
+    if (bandId && !(await getBandAccess(prisma, bandId, user.id))) {
+      return NextResponse.json({ error: "You are not a member of this band" }, { status: 403 });
+    }
+
     const itemsInput = Array.isArray(body.items) ? body.items : [];
     const items = normalizeItems(itemsInput);
 
@@ -156,7 +157,7 @@ export async function POST(request: NextRequest) {
         datum: body.datum ? String(body.datum).trim() : null,
         locatie: body.locatie ? String(body.locatie).trim() : null,
         userId: user.id,
-        bandId: body.bandId || null,
+        bandId,
         items: items.length
           ? {
               createMany: {

@@ -39,4 +39,16 @@ describe("getBandAccess", () => {
     const missing = prismaFor({ bands: { findUnique: vi.fn().mockResolvedValue(null) } });
     await expect(getBandAccess(missing, "missing", "other-user")).resolves.toBeNull();
   });
+
+  it("stops granting access as soon as the membership lookup no longer finds the band", async () => {
+    const membership = vi.fn()
+      .mockResolvedValueOnce({ id: "member-1" })
+      .mockResolvedValueOnce(null);
+    const prisma = prismaFor({ bandMember: { findFirst: membership } });
+
+    await expect(getBandAccess(prisma, "band-1", "member-1")).resolves.toMatchObject({
+      isOwner: false,
+    });
+    await expect(getBandAccess(prisma, "band-1", "member-1")).resolves.toBeNull();
+  });
 });

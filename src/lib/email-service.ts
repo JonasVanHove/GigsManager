@@ -92,7 +92,6 @@ export async function sendWelcomeEmail(email: string, userName: string) {
       console.warn("[sendWelcomeEmail] Resend not configured - skipping");
       return { success: false, message: "Email service not configured" };
     }
-
     const html = welcomeEmailTemplate(userName);
 
     const result = await resend.emails.send({
@@ -107,5 +106,50 @@ export async function sendWelcomeEmail(email: string, userName: string) {
   } catch (error) {
     console.error("[sendWelcomeEmail] Error:", error);
     throw error;
+  }
+}
+
+export async function sendBandInviteEmail(
+  email: string,
+  bandName: string,
+  inviteLink: string,
+  expiresAt: Date
+): Promise<{ sent: boolean; error?: string }> {
+  const resend = getResendClient();
+  if (!resend) return { sent: false, error: "Email service is not configured" };
+
+  const escapeHtml = (value: string) =>
+    value.replace(/[&<>"']/g, (character) => {
+      const entities: Record<string, string> = {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      };
+      return entities[character];
+    });
+
+  try {
+    const result = await resend.emails.send({
+      from: "GigsManager <noreply@gigsmanager.com>",
+      to: email,
+      subject: `You're invited to join ${bandName} on GigsManager`,
+      html: `<p>You've been invited to join <strong>${escapeHtml(bandName)}</strong> on GigsManager.</p>
+        <p><a href="${escapeHtml(inviteLink)}">Accept your invitation</a></p>
+        <p>This invitation expires on ${escapeHtml(expiresAt.toLocaleDateString("en"))} and can only be used by ${escapeHtml(email)}.</p>`,
+    });
+
+    if (result.error) {
+      console.error("[sendBandInviteEmail] Resend rejected the invitation:", result.error);
+      return { sent: false, error: "Resend could not deliver the invitation" };
+    }
+    return { sent: true };
+  } catch (error) {
+    console.error("[sendBandInviteEmail] Error:", error);
+    return {
+      sent: false,
+      error: error instanceof Error ? error.message : "Email delivery failed",
+    };
   }
 }

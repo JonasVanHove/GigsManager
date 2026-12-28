@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { createHash, randomBytes } from "node:crypto";
 
 /**
  * Bandmate account sync and invite codes.
@@ -205,4 +206,18 @@ export function inviteLink(code: string): string {
   const base =
     process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "https://gigsmanager.app";
   return `${base}/join?code=${encodeURIComponent(code)}`;
+}
+
+export function generateBandInviteToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+export function hashBandInviteToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function bandInviteLink(token: string): string {
+  const base =
+    process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "https://gigsmanager.app";
+  return `${base}/join?token=${encodeURIComponent(token)}`;
 }

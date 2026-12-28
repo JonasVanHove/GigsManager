@@ -5,7 +5,7 @@ import { calculateGigFinancials } from "@/lib/calculations";
 import { getOrCreateUser } from "@/lib/auth-helpers";
 import { resolveMemberUserId } from "@/lib/band-invites";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import { getCacheEntry, setCacheEntry, invalidateCache, getCacheKey, getApiCacheHeaders } from "@/lib/cache";
+import { invalidateCache } from "@/lib/cache";
 import { isDbConnectionError, getErrorStatusCode, formatErrorResponse } from "@/lib/error-detection";
 
 export const dynamic = "force-dynamic";
@@ -61,12 +61,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const cacheKey = getCacheKey(user.id, "band-members");
-    const cached = getCacheEntry<unknown[]>(cacheKey);
-    if (cached) {
-      return NextResponse.json(cached, { headers: getApiCacheHeaders(30, "HIT") });
-    }
-
+    // A band removal must take effect across serverless instances immediately;
+    // don't serve roster-linked gig data from a local in-memory cache.
     // The investment totals query does not depend on the members query — start
     // it now so both round-trips overlap. Failures degrade to "no totals",
     // exactly as before.
@@ -142,7 +138,9 @@ export async function GET(req: NextRequest) {
 
     if (!Array.isArray(bandMembers) || bandMembers.length === 0) {
       console.info("[API /api/band-members] No active band members; returning empty list", { userId: user.id });
-      return NextResponse.json([], { headers: getApiCacheHeaders(30, "MISS") });
+      return NextResponse.json([], {
+        headers: { "Cache-Control": "private, no-store", Vary: "Authorization" },
+      });
     }
 
     const investedByMemberId = new Map<string, number>();
@@ -246,8 +244,9 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    setCacheEntry(cacheKey, bandMembersWithTotals, 30);
-    return NextResponse.json(bandMembersWithTotals, { headers: getApiCacheHeaders(30, "MISS") });
+    return NextResponse.json(bandMembersWithTotals, {
+      headers: { "Cache-Control": "private, no-store", Vary: "Authorization" },
+    });
   } catch (error) {
     console.error("[API /api/band-members Error]:", error);
     const statusCode = getErrorStatusCode(error);

@@ -4,6 +4,7 @@ import { getOrCreateUser } from "@/lib/auth-helpers";
 import { invalidateCache } from "@/lib/cache";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getUserNoteForViewer } from "@/lib/setlist-user-notes";
+import { getBandAccess } from "@/lib/band-access";
 
 type SetlistItemInput = {
   type?: string;
@@ -169,6 +170,13 @@ export async function PATCH(
 
     if (!canEdit) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    if (body.bandId) {
+      const bandAccess = await getBandAccess(prisma, String(body.bandId), user.id);
+      if (!bandAccess) {
+        return NextResponse.json({ error: "You are not a member of this band" }, { status: 403 });
+      }
     }
 
     const title = body.title ? String(body.title).trim() : existing.title;

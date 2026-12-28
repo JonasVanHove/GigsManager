@@ -5,6 +5,7 @@ const { getVerifiedUserIdFromHeader, findBandByInviteCode, prisma } = vi.hoisted
   getVerifiedUserIdFromHeader: vi.fn(),
   findBandByInviteCode: vi.fn(),
   prisma: {
+    user: { findUnique: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
@@ -50,6 +51,10 @@ describe("multiplayer band joining", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     findBandByInviteCode.mockResolvedValue(band);
+    prisma.user.findUnique.mockImplementation(({ where }: { where: { supabaseId: string } }) => {
+      const id = where.supabaseId.replace("session-", "db-");
+      return Promise.resolve({ id, email: `${id}@example.com`, name: id });
+    });
   });
 
   it("rejects an unauthenticated scan before resolving the invite", async () => {
@@ -69,7 +74,7 @@ describe("multiplayer band joining", () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(tx.user.findUnique).toHaveBeenCalledWith(expect.objectContaining({
+    expect(prisma.user.findUnique).toHaveBeenCalledWith(expect.objectContaining({
       where: { supabaseId: "session-user" },
     }));
     expect(tx.gigBandMember.upsert).toHaveBeenCalledTimes(2);

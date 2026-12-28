@@ -163,6 +163,45 @@ test.describe("real two-account multiplayer acceptance", () => {
       const createdGig = gigsAfterCreate.data.find((gig) => gig.id === createdGigPayload.id);
       expect(createdGig).toMatchObject({ eventName: gigName, bandId: createdBand!.id });
 
+      const emailInvite = await pageA.evaluate(async ({ bandId, email }) => {
+        const storageKeys = Object.keys(localStorage).filter((key) => key.startsWith("sb-"));
+        let accessToken: string | null = null;
+        for (const key of storageKeys) {
+          try {
+            const value = JSON.parse(localStorage.getItem(key) || "null");
+            if (value?.access_token) {
+              accessToken = value.access_token;
+              break;
+            }
+          } catch {
+            // Ignore non-session Supabase storage entries.
+          }
+        }
+        if (!accessToken) throw new Error("No browser Supabase access token available");
+        const response = await fetch("/api/bands/email-invite", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ bandId, email }),
+        });
+        return { status: response.status, body: await response.json() };
+      }, { bandId: createdBand!.id, email: accountB.email });
+      expect([201, 502]).toContain(emailInvite.status);
+      expect(emailInvite.body.link).toContain("/join?token=");
+
+      await pageC.goto(emailInvite.body.link);
+      await expect(pageC.getByTestId("join-error")).toContainText(/different email address/i, {
+        timeout: 30_000,
+      });
+
+      await pageB.goto(emailInvite.body.link);
+      await pageB.waitForURL("**/app?tab=bands**", { timeout: 60_000 });
+      await expect(pageB.getByTestId("gig-card").filter({ hasText: gigName })).toBeVisible({
+        timeout: 60_000,
+      });
+
       const previewResponse = pageB.waitForResponse(
         (response) => response.url().includes("/api/bands/invite?code=") && response.request().method() === "GET"
       );

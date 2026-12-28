@@ -2,20 +2,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // `vi.mock` is hoisted above every import, so the mock functions have to be
 // hoisted with it.
-const { bandMemberFindMany, bandsFindMany } = vi.hoisted(() => ({
+const { bandMemberFindMany, bandsFindMany, gigBandMemberFindMany, gigFindMany } = vi.hoisted(() => ({
   bandMemberFindMany: vi.fn(),
   bandsFindMany: vi.fn(),
+  gigBandMemberFindMany: vi.fn(),
+  gigFindMany: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     bandMember: { findMany: bandMemberFindMany },
     bands: { findMany: bandsFindMany },
+    gigBandMember: { findMany: gigBandMemberFindMany },
+    gig: { findMany: gigFindMany },
   },
 }));
 
 import {
   canEditSharedGig,
+  findSharedGigIds,
   getBandEditPermissions,
   redactGigForBandmate,
 } from "@/lib/band-sharing";
@@ -107,6 +112,8 @@ describe("bandmate edit permissions", () => {
     vi.clearAllMocks();
     bandMemberFindMany.mockResolvedValue([]);
     bandsFindMany.mockResolvedValue([]);
+    gigBandMemberFindMany.mockResolvedValue([]);
+    gigFindMany.mockResolvedValue([]);
   });
 
   async function permissionsFor(
@@ -180,5 +187,33 @@ describe("bandmate edit permissions", () => {
     ]);
     expect(permissions.memberOf.has("The Notes")).toBe(true);
     expect(canEditSharedGig(permissions, "The Notes")).toBe(false);
+  });
+
+  it("finds band gigs and explicit gig links for the joined account only", async () => {
+    bandMemberFindMany.mockResolvedValue([{ bands: ["The Notes"] }]);
+    gigBandMemberFindMany.mockResolvedValue([{ gigId: "explicit-gig" }]);
+    gigFindMany.mockResolvedValue([{ id: "band-gig" }]);
+
+    await expect(findSharedGigIds("joined-user")).resolves.toEqual(
+      new Set(["explicit-gig", "band-gig"])
+    );
+    expect(gigBandMemberFindMany).toHaveBeenCalledWith({
+      where: { bandMember: { userId: "joined-user" } },
+      select: { gigId: true },
+    });
+    expect(gigFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        OR: [
+          { performers: { in: ["The Notes"] } },
+          { band: { name: { in: ["The Notes"] } } },
+        ],
+      },
+    }));
+
+    bandMemberFindMany.mockResolvedValue([]);
+    gigBandMemberFindMany.mockResolvedValue([]);
+    gigFindMany.mockClear();
+    await expect(findSharedGigIds("removed-user")).resolves.toEqual(new Set());
+    expect(gigFindMany).not.toHaveBeenCalled();
   });
 });

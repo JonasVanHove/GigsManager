@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth, hasStoredSupabaseToken } from "./AuthProvider";
 import { LoginForm } from "./LoginForm";
 import LanguageSwitcher from "./LanguageSwitcher";
@@ -71,12 +71,22 @@ function LandingContent() {
   const { session, isLoading } = useAuth();
   const { copy } = useLandingLanguage();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedReturnTo = searchParams.get("next") || "/app";
+  const returnTo =
+    requestedReturnTo.startsWith("/") && !requestedReturnTo.startsWith("//")
+      ? requestedReturnTo
+      : "/app";
   const [showAuth, setShowAuth] = useState(false);
   const [showDonationModal, setShowDonationModal] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [authTimeout, setAuthTimeout] = useState(false);
   // Landing nav collapses below `sm`; the hamburger owns the overflow links.
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get("auth") === "1") setShowAuth(true);
+  }, [searchParams]);
 
   // A resize past the breakpoint would otherwise leave the panel open behind
   // the restored desktop nav.
@@ -91,9 +101,9 @@ function LandingContent() {
   useEffect(() => {
     if (!isLoading && session?.user) {
       setIsRedirecting(true);
-      router.replace("/app");
+      router.replace(returnTo);
     }
-  }, [isLoading, session, router]);
+  }, [isLoading, session, router, returnTo]);
 
   // Warm the /app chunk so the post-auth navigation is instant. Only done
   // when a session token exists — anonymous visitors shouldn't pay for it.
@@ -721,7 +731,7 @@ function LandingContent() {
 
           {showAuth && (
             <div className="mt-10 flex justify-center animate-fade-in">
-              <LoginForm />
+              <LoginForm returnTo={returnTo} />
             </div>
           )}
         </div>

@@ -1,5 +1,11 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { generateInviteCode, normalizeEmail } from "@/lib/band-invites";
+import {
+  bandInviteLink,
+  generateBandInviteToken,
+  generateInviteCode,
+  hashBandInviteToken,
+  normalizeEmail,
+} from "@/lib/band-invites";
 import { detectBrowserLanguage } from "@/lib/landing-i18n";
 
 /**
@@ -40,6 +46,15 @@ describe("band invite codes", () => {
     expect(normalizeEmail("")).toBeNull();
     expect(normalizeEmail(null)).toBeNull();
     expect(normalizeEmail(undefined)).toBeNull();
+  });
+
+  it("creates unguessable one-time invite tokens and stores only a stable hash", () => {
+    const token = generateBandInviteToken();
+    expect(token).toMatch(/^[A-Za-z0-9_-]{40,}$/);
+    expect(hashBandInviteToken(token)).toMatch(/^[a-f0-9]{64}$/);
+    expect(hashBandInviteToken(token)).toBe(hashBandInviteToken(token));
+    expect(bandInviteLink(token)).toContain(`/join?token=${encodeURIComponent(token)}`);
+    expect(hashBandInviteToken(token)).not.toBe(token);
   });
 });
 

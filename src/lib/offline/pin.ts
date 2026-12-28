@@ -72,9 +72,13 @@ function cacheUrlsInServiceWorker(urls: string[]): void {
  * Pins a setlist for offline use and returns the number of attachment URLs
  * handed to the service worker cache. Never throws.
  */
-export async function pinSetlistForOffline(input: PinInput & { id: string }): Promise<number> {
+export async function pinSetlistForOffline(
+  input: PinInput & { id: string; accountId: string }
+): Promise<number> {
   const record: PinnedSetlistRecord = {
-    id: input.id,
+    id: `${input.accountId}:${input.id}`,
+    accountId: input.accountId,
+    setlistId: input.id,
     pinnedAt: new Date().toISOString(),
     setlist: input.setlist,
     itemAttachments: input.itemAttachments || {},
@@ -94,12 +98,12 @@ export async function pinSetlistForOffline(input: PinInput & { id: string }): Pr
   return urls.length;
 }
 
-export async function unpinSetlistFromOffline(id: string): Promise<void> {
-  await deletePinnedSetlist(id);
+export async function unpinSetlistFromOffline(id: string, accountId: string): Promise<void> {
+  await deletePinnedSetlist(`${accountId}:${id}`);
 }
 
-export async function isSetlistPinned(id: string): Promise<boolean> {
-  const ids = await getPinnedSetlistIds();
+export async function isSetlistPinned(id: string, accountId: string): Promise<boolean> {
+  const ids = await getPinnedSetlistIds(accountId);
   return ids.has(id);
 }
 

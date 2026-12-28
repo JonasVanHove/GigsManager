@@ -1,14 +1,40 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getVerifiedUserIdFromHeader } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
-import { findBandByInviteCode } from "@/lib/band-invites";
+import {
+  findBandByInviteCode,
+  hashBandInviteToken,
+  normalizeEmail,
+} from "@/lib/band-invites";
 import { invalidateCache } from "@/lib/cache";
+import { getOrCreateUser } from "@/lib/auth-helpers";
+import { supabaseAdmin } from "@/lib/supabase-admin";
+import { isApiToken } from "@/lib/api-tokens";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+class JoinRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
+}
+
+function isRetryableUniqueConflict(error: unknown): boolean {
+  return Boolean(
+    error &&
+      typeof error === "object" &&
+      "code" in error &&
+      ((error as { code?: string }).code === "P2002" ||
+        (error as { code?: string }).code === "P2034")
+  );
+}
+
 /**
- * POST /api/bands/join  { code }
+ * POST /api/bands/join  { code } or { token }
  *
  * Accepts a band invitation for the signed-in user. Idempotent: accepting twice
  * is a no-op rather than a duplicate member row.
@@ -22,23 +48,75 @@ export async function POST(request: NextRequest) {
     const userId = await getVerifiedUserIdFromHeader(request);
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await request.json();
-    const code = String(body.code || "");
-    if (!code.trim()) {
-      return NextResponse.json({ error: "Invite code is required" }, { status: 400 });
+    const body = await request.json().catch(() => null);
+    const code = String(body?.code || "");
+    const token = typeof body?.token === "string" ? body.token.trim() : "";
+    if (!code.trim() && !token) {
+      return NextResponse.json({ error: "Invite code or token is required" }, { status: 400 });
     }
 
-    const band = await findBandByInviteCode(code);
+    const user = await prisma.user.findUnique({
+      where: { supabaseId: userId },
+      select: { id: true, email: true, name: true },
+    }) ?? await (async () => {
+      const bearerToken = request.headers.get("Authorization")?.slice(7).trim() || "";
+      if (isApiToken(bearerToken)) return null;
+      const { data, error } = await supabaseAdmin.auth.getUser(bearerToken);
+      if (error || !data.user?.email || data.user.id !== userId) return null;
+      return getOrCreateUser(
+        data.user.id,
+        data.user.email,
+        data.user.user_metadata?.name
+      );
+    })();
+    if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
+
+    const invite = token
+      ? await prisma.bandInvite.findUnique({
+          where: { tokenHash: hashBandInviteToken(token) },
+          include: { band: { select: { id: true, name: true, color: true, userId: true } } },
+        })
+      : null;
+    if (token && !invite) {
+      return NextResponse.json({ error: "Unknown invitation" }, { status: 404 });
+    }
+    if (invite?.acceptedAt) {
+      return NextResponse.json({ error: "This invitation has already been used" }, { status: 409 });
+    }
+    if (invite && (invite.revokedAt || invite.expiresAt <= new Date())) {
+      return NextResponse.json({ error: "This invitation has expired" }, { status: 410 });
+    }
+    if (invite && normalizeEmail(invite.invitedEmail) !== normalizeEmail(user.email)) {
+      return NextResponse.json({ error: "This invitation was sent to a different email address" }, { status: 403 });
+    }
+
+    const band = invite?.band ?? await findBandByInviteCode(code);
     if (!band) {
       return NextResponse.json({ error: "Unknown invite code" }, { status: 404 });
     }
 
-    const { bandGigs, member, user } = await prisma.$transaction(async (tx) => {
-      const user = await tx.user.findUnique({
-        where: { supabaseId: userId },
-        select: { id: true, email: true, name: true },
-      });
-      if (!user) throw new Error("JOIN_USER_NOT_FOUND");
+    let result: {
+      bandGigs: Array<{ id: string }>;
+      member: { id: string; bands: string[] };
+    } | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        result = await prisma.$transaction(async (tx) => {
+      if (invite) {
+        const claimedInvite = await tx.bandInvite.updateMany({
+          where: {
+            id: invite.id,
+            acceptedAt: null,
+            revokedAt: null,
+            expiresAt: { gt: new Date() },
+          },
+          data: { acceptedAt: new Date() },
+        });
+        if (claimedInvite.count === 0) {
+          throw new JoinRequestError("This invitation has already been used or expired", 409);
+        }
+      }
+
       const memberName = user.name || user.email.split("@")[0] || "Band member";
 
       // A bandmate's identity is their own account, so reuse the member row
@@ -51,16 +129,33 @@ export async function POST(request: NextRequest) {
 
       if (!member) {
         const invitedMember = await tx.bandMember.findFirst({
-          where: { userId: null, email: user.email, bands: { has: band.name } },
+          where: {
+            userId: null,
+            email: { equals: user.email, mode: "insensitive" },
+            bands: { has: band.name },
+          },
           orderBy: { createdAt: "asc" },
           select: { id: true, bands: true },
         });
         if (invitedMember) {
-          member = await tx.bandMember.update({
-            where: { id: invitedMember.id },
+          const claimed = await tx.bandMember.updateMany({
+            where: {
+              id: invitedMember.id,
+              userId: null,
+              email: { equals: user.email, mode: "insensitive" },
+            },
             data: { userId: user.id },
-            select: { id: true, bands: true },
           });
+          member = claimed.count > 0
+            ? await tx.bandMember.findUnique({
+                where: { id: invitedMember.id },
+                select: { id: true, bands: true },
+              })
+            : await tx.bandMember.findFirst({
+                where: { userId: user.id, bands: { has: band.name } },
+                orderBy: { createdAt: "asc" },
+                select: { id: true, bands: true },
+              });
         }
       }
 
@@ -113,26 +208,38 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      return { bandGigs, member, user };
-    });
+      return { bandGigs, member };
+        });
+        break;
+      } catch (error) {
+        if (error instanceof JoinRequestError) throw error;
+        if (!isRetryableUniqueConflict(error) || attempt > 0) throw error;
+      }
+    }
+    if (!result) throw new Error("JOIN_TRANSACTION_FAILED");
 
     // Invalidate cache for the joiner's band-members and gigs
     invalidateCache(`${user.id}:band-members`);
-    invalidateCache(`${user.id}:gigs`);
+    invalidateCache(`gigs:${user.id}:`);
+    invalidateCache(`${user.id}:setlists`);
     // Also invalidate cache for the band owner so they see the new member immediately
     if (band.userId && band.userId !== user.id) {
       invalidateCache(`${band.userId}:band-members`);
-      invalidateCache(`${band.userId}:gigs`);
+      invalidateCache(`gigs:${band.userId}:`);
+      invalidateCache(`${band.userId}:setlists`);
     }
 
-    return NextResponse.json({
-      joined: true,
-      band: { id: band.id, name: band.name, color: band.color },
-      gigsLinked: bandGigs.length,
-    });
+    return NextResponse.json(
+      {
+        joined: true,
+        band: { id: band.id, name: band.name, color: band.color },
+        gigsLinked: result.bandGigs.length,
+      },
+      { headers: { "Cache-Control": "private, no-store", Vary: "Authorization" } }
+    );
   } catch (error) {
-    if (error instanceof Error && error.message === "JOIN_USER_NOT_FOUND") {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    if (error instanceof JoinRequestError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
     }
     console.error("POST /api/bands/join error:", error);
     return NextResponse.json({ error: "Failed to join band" }, { status: 500 });

@@ -1,4 +1,11 @@
 {
+  "footer": {
+    "madeBy": "Met zorg gemaakt door Jonas Van Hove",
+    "navigation": "Voetnavigatie",
+    "privacy": "Privacy",
+    "support": "Ondersteuning",
+    "version": "Versie {{version}}"
+  },
   "common": {
     "save": "Opslaan",
     "cancel": "Annuleren",

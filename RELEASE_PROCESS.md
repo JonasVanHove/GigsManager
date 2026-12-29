@@ -11,6 +11,7 @@ Recommended steps (manual):
      - Minor: npm run release:minor
      - Major: npm run release:major
    - These scripts run `scripts/bump-version.js` which updates package.json and package-lock.json.
+   - The npm `version` lifecycle refreshes `src/lib/version.ts` and the service-worker cache name in `public/sw.js`.
 
 2. Verify changes locally
 
@@ -29,7 +30,7 @@ npm run build
 If you used the release scripts, they call `git add -A`. Otherwise:
 
 ```bash
-git add package.json package-lock.json src/lib/version.ts
+git add package.json package-lock.json src/lib/version.ts public/sw.js
 git commit -m "chore(release): bump version to vX.Y.Z"
 ```
 

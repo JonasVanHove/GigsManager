@@ -184,20 +184,16 @@ export default function InvestmentsTab({ fmtCurrency }: InvestmentsTabProps) {
 
   const fetchGigs = useCallback(async () => {
     if (!session?.user) {
-      console.log("[InvestmentsTab fetchGigs] No user session, skipping");
       setGigs([]);
       return;
     }
 
     try {
-      console.log("[InvestmentsTab fetchGigs] Getting token...");
       const token = await getAccessToken();
       if (!token) {
-        console.log("[InvestmentsTab fetchGigs] No token available");
         return;
       }
 
-      console.log("[InvestmentsTab fetchGigs] Fetching gigs from API...");
       const res = await fetch("/api/gigs", {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -208,7 +204,6 @@ export default function InvestmentsTab({ fmtCurrency }: InvestmentsTabProps) {
       }
 
       const response = await res.json();
-      console.log("[InvestmentsTab fetchGigs] API response:", response);
 
       // Handle both direct array response and { data: [...] } response
       let gigsArray = [];
@@ -220,7 +215,6 @@ export default function InvestmentsTab({ fmtCurrency }: InvestmentsTabProps) {
         console.warn("[InvestmentsTab fetchGigs] Unexpected response format:", response);
       }
 
-      console.log("[InvestmentsTab fetchGigs] ✓ Success: setting", gigsArray.length, 'gigs');
       setGigs(gigsArray);
     } catch (err) {
       console.error("[InvestmentsTab fetchGigs] Error:", err);
@@ -394,13 +388,6 @@ export default function InvestmentsTab({ fmtCurrency }: InvestmentsTabProps) {
           totalEarnedPending: 0,
         }
       );
-      
-      console.log("[InvestmentsTab] earningsSummary result:", {
-        totalEarned: summary.totalEarned,
-        totalEarnedReceived: summary.totalEarnedReceived,
-        totalEarnedPending: summary.totalEarnedPending,
-        gigsCount: gigs.length
-      });
       
       return summary;
     },

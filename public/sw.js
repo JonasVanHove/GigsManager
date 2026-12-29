@@ -75,12 +75,10 @@ const STATIC_ASSETS = [
 // failure (offline, quota, aborted hard refresh) can never fail installation
 // and leave the new worker stuck.
 self.addEventListener('install', (event) => {
-  console.log('Service Worker installing...');
   event.waitUntil(
     (async () => {
       try {
         const cache = await caches.open(STATIC_CACHE);
-        console.log('Caching static assets');
         await Promise.all(
           STATIC_ASSETS.map(async (asset) => {
             try {
@@ -103,7 +101,6 @@ self.addEventListener('install', (event) => {
 
 // Activate event - clean up old caches
 self.addEventListener('activate', (event) => {
-  console.log('Service Worker activating...');
   event.waitUntil(
     (async () => {
       try {
@@ -118,7 +115,6 @@ self.addEventListener('activate', (event) => {
 
         await Promise.all(
           stale.map(async (cacheName) => {
-            console.log('SW: deleting stale cache:', cacheName);
             try {
               await caches.delete(cacheName);
             } catch (err) {
@@ -127,7 +123,6 @@ self.addEventListener('activate', (event) => {
           })
         );
 
-        console.log(`SW: active after cleanup (${cacheNames.length - stale.length} kept, ${stale.length} deleted)`);
       } catch (err) {
         console.warn('SW: cache cleanup failed:', err);
       }
@@ -536,5 +531,3 @@ self.addEventListener('message', (event) => {
     console.warn('SW: message handler error:', err);
   }
 });
-
-console.log('Service Worker script loaded');

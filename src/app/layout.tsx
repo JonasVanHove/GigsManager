@@ -197,7 +197,7 @@ export default function RootLayout({
                     navigator.serviceWorker.getRegistrations().then((regs) => {
                       regs.forEach((reg) => reg.unregister());
                     }).catch((err) => {
-                      console.log('Service Worker cleanup failed:', err);
+                      console.warn('Service Worker cleanup failed:', err);
                     });
                     if ('caches' in window) {
                       caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
@@ -208,7 +208,6 @@ export default function RootLayout({
                   navigator.serviceWorker
                     .register('/sw.js', { updateViaCache: 'none' })
                     .then((registration) => {
-                      console.log('Service Worker registered');
                       // Re-validate in the background; a stalled update must
                       // never block the React execution loop.
                       registration.update().catch(() => {});
@@ -228,7 +227,7 @@ export default function RootLayout({
                       });
                     })
                     .catch((err) => {
-                      console.log('Service Worker registration failed:', err);
+                      console.warn('Service Worker registration failed:', err);
                     });
 
                   navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -242,7 +241,6 @@ export default function RootLayout({
                       lastReload = Number(sessionStorage.getItem('__gigs_sw_reload_ts') || 0);
                     } catch (e) {}
                     if (Date.now() - lastReload < 15000) {
-                      console.log('Service Worker controller change suppressed to avoid reload loop');
                       return;
                     }
                     try {
@@ -259,7 +257,7 @@ export default function RootLayout({
                 navigator.serviceWorker.getRegistrations().then((regs) => {
                   regs.forEach((reg) => reg.unregister());
                 }).catch((err) => {
-                  console.log('Service Worker cleanup failed:', err);
+                  console.warn('Service Worker cleanup failed:', err);
                 });
                 if ('caches' in window) {
                   caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});

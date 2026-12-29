@@ -410,7 +410,6 @@ export default function Dashboard() {
   const isDutch = locale.startsWith("nl");
   const fetchGigsInFlightRef = useRef(false);
   const fetchInvestmentsInFlightRef = useRef(false);
-  const noSessionLoggedRef = useRef(false);
   const gigsRef = useRef<Gig[]>([]);
   const fetchRetryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fetchRetryAttemptRef = useRef(0);
@@ -573,7 +572,7 @@ export default function Dashboard() {
           setSuperAdminAccessChecked(true);
         }
       } catch (error) {
-        console.debug("Failed to check superadmin access", error);
+        console.warn("Failed to check superadmin access:", error);
         if (!cancelled) {
           setCanAccessSuperAdmin(false);
           setSuperAdminAccessChecked(true);
@@ -751,28 +750,20 @@ export default function Dashboard() {
 
     // Block data fetching until auth is fully resolved to prevent hydration race condition
     if (authLoading) {
-      console.log("[fetchGigs] Auth still loading, deferring fetch...");
       return;
     }
 
     // Only fetch if we have a valid session
     if (!session?.user) {
-      if (!noSessionLoggedRef.current) {
-        console.log("[fetchGigs] No user session");
-        noSessionLoggedRef.current = true;
-      }
       setGigs([]);
       setTotalGigCount(0);
       setLoading(false);
       return;
     }
 
-    noSessionLoggedRef.current = false;
-
     try {
       fetchGigsInFlightRef.current = true;
       setLoading(gigsRef.current.length === 0);
-      console.log("[fetchGigs] Getting access token for user:", session.user.email);
       const token = await getAccessToken();
 
       if (!token) {
@@ -783,7 +774,6 @@ export default function Dashboard() {
         return;
       }
 
-      console.log("[fetchGigs] Got token, fetching gigs...");
       const res = await fetch("/api/gigs", {
         cache: "no-store",
         headers: {
@@ -792,15 +782,12 @@ export default function Dashboard() {
         },
       });
 
-      console.log("[fetchGigs] Response status:", res.status);
-
       if (!res.ok) {
         if (res.status === 401) {
           console.warn("[fetchGigs] Got 401, attempting token refresh and retry...");
           // Token might be expired — try to refresh
           const newToken = await getAccessToken();
           if (newToken && newToken !== token) {
-            console.log("[fetchGigs] Got new token after refresh, retrying...");
             const retryRes = await fetch("/api/gigs", {
               cache: "no-store",
               headers: {
@@ -823,7 +810,6 @@ export default function Dashboard() {
                   console.warn("Failed to write gigs cache", error);
                 }
               }
-              console.log("[fetchGigs] Success after retry:", (json.data ?? json).length, "gigs");
               fetchRetryAttemptRef.current = 0;
               return;
             }
@@ -905,7 +891,6 @@ export default function Dashboard() {
         setTotalGigCount(0);
       } else {
         const json = await res.json();
-        console.log("[fetchGigs] Success:", json.total || (json.data ?? json).length, "gigs");
         const nextData = json.data ?? json;
         setGigs(nextData);
         setTotalGigCount(json.total ?? nextData.length);
@@ -941,7 +926,6 @@ export default function Dashboard() {
 
     // Block data fetching until auth is fully resolved to prevent hydration race condition
     if (authLoading) {
-      console.log("[fetchInvestmentOverview] Auth still loading, deferring fetch...");
       return;
     }
 
@@ -1355,18 +1339,7 @@ export default function Dashboard() {
   // -- Summary calculation ----------------------------------------------------
 
   const summary: DashboardSummary = useMemo(
-    () => {
-      const result = summarizeDashboardFinancials(gigs);
-
-      console.log("[Dashboard] Summary calculation complete:", {
-        totalEarnings: result.totalEarnings,
-        totalEarningsReceived: result.totalEarningsReceived,
-        totalEarningsPending: result.totalEarningsPending,
-        gigsCount: result.totalGigs,
-      });
-
-      return result;
-    },
+    () => summarizeDashboardFinancials(gigs),
     [gigs]
   );
 

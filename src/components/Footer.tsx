@@ -14,8 +14,8 @@ export default function Footer() {
           <div className="flex items-center justify-center gap-2 sm:justify-start">
             <Image
               src="/favicon.png"
-              width={28}
-              height={28}
+              width={32}
+              height={32}
               alt=""
               aria-hidden="true"
               className="h-7 w-7 shrink-0 object-contain"

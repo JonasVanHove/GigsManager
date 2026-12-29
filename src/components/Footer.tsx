@@ -16,6 +16,7 @@ export default function Footer() {
               src="/favicon.png"
               width={32}
               height={32}
+              unoptimized
               alt=""
               aria-hidden="true"
               className="h-7 w-7 shrink-0 object-contain"

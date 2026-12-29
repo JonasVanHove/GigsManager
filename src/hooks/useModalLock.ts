@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useCallback } from "react";
+import { createModalScrollLockManager } from "@/lib/modal-scroll-lock";
 
 interface ModalLockOptions {
   isOpen?: boolean;
@@ -8,6 +9,8 @@ interface ModalLockOptions {
   preventBackdropClose?: boolean;
   preventEscapeClose?: boolean;
 }
+
+const acquireModalScrollLock = createModalScrollLockManager();
 
 export function useModalLock({
   isOpen = true,
@@ -21,19 +24,7 @@ export function useModalLock({
 
   useEffect(() => {
     if (!isOpen) return;
-    const { body, documentElement } = document;
-    const prevBodyOverflow = body.style.overflow;
-    const prevDocOverflow = documentElement.style.overflow;
-    const scrollY = window.scrollY;
-    body.style.overflow = "hidden";
-    documentElement.style.overflow = "hidden";
-    body.classList.add("modal-open");
-    return () => {
-      body.style.overflow = prevBodyOverflow;
-      documentElement.style.overflow = prevDocOverflow;
-      body.classList.remove("modal-open");
-      window.scrollTo(0, scrollY);
-    };
+    return acquireModalScrollLock(document, window);
   }, [isOpen]);
 
   useEffect(() => {

@@ -12,7 +12,7 @@ with a hosted **Supabase** PostgreSQL project.
 
 ## 0. Prerequisites
 
-- Node.js **20.x** (matches `vercel.json` / `netlify.toml`) and npm.
+- Node.js **22.x** and npm (matches CI, `vercel.json`, and `netlify.toml`).
 - A hosted Supabase project (free tier is fine to start; see §7 keep-alive).
 - A Vercel and/or Netlify account connected to this Git repository.
 - Access to set **Environment Variables** on your host.
@@ -144,7 +144,7 @@ and `binaryTargets = ["native", "rhel-openssl-3.0.x"]` in `schema.prisma`.
 ## 5. Deploy — Vercel
 
 1. **Import** the repo. Framework preset: **Next.js**. [`vercel.json`](./vercel.json)
-   already sets `buildCommand`, `outputDirectory` `.next`, and Node `20.x`.
+   already sets `buildCommand`, `outputDirectory` `.next`, and Node `22.x`.
 2. **Environment Variables** (Project → Settings → Environment Variables): add
    every variable from §2 for the **Production** environment (and **Preview** if
    you want preview deploys to talk to a staging DB — never point preview at

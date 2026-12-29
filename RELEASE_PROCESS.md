@@ -1,67 +1,60 @@
-Release process — GigsManager
+# Release process
 
-Goal: bump the version, run tests/build, and push a release to GitHub with a tag.
+This repository releases from `main`. Release scripts bump the app version, update generated version metadata, create a Git commit and tag, and push automatically through npm lifecycle scripts.
 
-Recommended steps (manual):
+## Before releasing
 
-1. Update version (patch/minor/major)
-   - Use npm script to bump automatically (preferred):
-     - `npm run release` (default patch release)
-     - Patch: npm run release:patch
-     - Minor: npm run release:minor
-     - Major: npm run release:major
-   - These scripts run `scripts/bump-version.js` which updates package.json and package-lock.json.
-   - The npm `version` lifecycle refreshes `src/lib/version.ts` and the service-worker cache name in `public/sw.js`.
+1. Make sure the intended changes are committed or are the only uncommitted changes you want included. The `version` lifecycle runs `git add -A`; unrelated staged, unstaged, or untracked files can otherwise enter the release commit.
+2. Confirm you are on the intended branch and that `origin` points to the correct repository.
+3. Run the required checks before invoking a release command. The release script itself does not run them:
 
-2. Verify changes locally
+   ```bash
+   npm ci
+   npm run lint
+   npx tsc --noEmit
+   npm test
+   npm run build
+   ```
 
-```bash
-# install deps
-npm ci
-# run lint/tests
-npm run lint
-npm run test
-# build (this will regenerate versioned assets)
-npm run build
-```
+Use Node.js 22.x. Configure the environment needed by Prisma before installing dependencies.
 
-3. Commit & push
+## Bump and publish
 
-If you used the release scripts, they call `git add -A`. Otherwise:
-
-```bash
-git add package.json package-lock.json src/lib/version.ts public/sw.js
-git commit -m "chore(release): bump version to vX.Y.Z"
-```
-
-Push and tag (if not handled by postversion):
-
-```bash
-git push origin main
-git tag -a vX.Y.Z -m "Release vX.Y.Z"
-git push origin vX.Y.Z
-```
-
-4. Create GitHub Release
-
-- Open the pushed tag in GitHub (https://github.com/your-org/your-repo/releases).
-- Draft a release using the tag and include the changelog/notes.
-
-5. Post-release steps
-
-- Deploy to your hosting provider (Netlify, Vercel, etc.) if deploy isn't automatic.
-- Notify team/channel.
-
-Notes
-- The repo contains convenience scripts:
-  - `npm run release:auto` — attempts to automatically determine next version and apply it.
-  - `npm run release:auto:dry` — dry-run of the auto release script.
-- The canonical single-command flow (if scripts are configured correctly):
+Choose one command:
 
 ```bash
 npm run release:patch
-npm run build
-# postversion runs git push & git push --tags automatically
+npm run release:minor
+npm run release:major
 ```
 
-If you want, I can add a `Makefile` or GitHub Actions workflow to automate tagging and releasing.
+`npm run release` is an alias for the patch release. These commands call `scripts/bump-version.js`, which runs `npm version <level>`. The npm lifecycle then:
+
+1. Updates `package.json` and `package-lock.json`.
+2. Runs `scripts/getVersion.js` to update `src/lib/version.ts` and the service-worker cache version in `public/sw.js`.
+3. Stages changes with `git add -A`, creates a `chore: bump version to vX.Y.Z` commit and tag `vX.Y.Z`.
+4. Runs `postversion`, which pushes the current branch and tags to `origin`.
+
+The script pushes automatically; do not assume the release is local-only. Check the command output and confirm the branch and tag on GitHub after it finishes.
+
+## Automatic version selection
+
+```bash
+npm run release:auto:dry
+npm run release:auto
+```
+
+The dry run previews the automatic version decision. Review its output and the script behavior before using the publishing command; it operates on Git history and may create/publish a release.
+
+## Recovery
+
+If a command fails after changing the local version, inspect `git status`, `git log`, and `git tag` before retrying. Do not rerun `npm version` blindly: the version may already have been incremented or tagged. If a push failed, verify local and remote refs and then push only the missing intended refs.
+
+## After publishing
+
+- Confirm `main` and the `vX.Y.Z` tag point to the release commit.
+- Check the hosting provider's deploy result.
+- Verify `GET /api/health` and the primary user flows on the deployed site.
+- Draft GitHub release notes from the changes since the preceding tag.
+
+See [`DEPLOYMENT.md`](DEPLOYMENT.md) for the production deployment checklist.

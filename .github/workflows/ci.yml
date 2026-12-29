@@ -70,19 +70,7 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Unit tests (vitest)
-        id: unit_tests
-        # Non-blocking: test/band-tag-contrast.test.ts fails on main for a
-        # pre-existing reason (the "soft" band tag picks its text colour from
-        # the dark-mode composite, so light band colours get white text in
-        # light mode). Fix that bug and drop continue-on-error to make the
-        # suite a hard gate.
-        continue-on-error: true
         run: npm test
-
-      - name: Report unit test status
-        if: steps.unit_tests.outcome == 'failure'
-        run: |
-          echo "::warning title=Unit tests::npm test is red on main (see the step summary). The test step is continue-on-error until test/band-tag-contrast.test.ts is fixed."
 
       - name: Build
         run: npm run build

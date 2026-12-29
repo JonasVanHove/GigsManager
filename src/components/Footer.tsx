@@ -12,16 +12,14 @@ export default function Footer() {
       <div className="mx-auto flex max-w-7xl flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-3 text-center sm:text-left">
           <div className="flex items-center justify-center gap-2 sm:justify-start">
-            <div className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-lg bg-slate-900 p-0.5 shadow-sm ring-1 ring-slate-200 dark:bg-white/10 dark:ring-white/20">
-              <Image
-                src="/favicon.png"
-                width={28}
-                height={28}
-                alt=""
-                aria-hidden="true"
-                className="h-full w-full object-contain"
-              />
-            </div>
+            <Image
+              src="/favicon.png"
+              width={28}
+              height={28}
+              alt=""
+              aria-hidden="true"
+              className="h-7 w-7 shrink-0 object-contain"
+            />
             <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
               Gigs<span className="bg-gradient-to-r from-brand-600 to-orange-500 bg-clip-text text-transparent dark:from-brand-400 dark:to-orange-400">Manager</span>
             </span>

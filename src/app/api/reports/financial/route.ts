@@ -5,6 +5,8 @@ import { calculateGigFinancials } from "@/lib/calculations";
 import { getCacheEntry, getCacheKey, setCacheEntry, getApiCacheHeaders } from "@/lib/cache";
 import { measureAsync, recordMetric } from "@/lib/performance-metrics";
 
+export const dynamic = "force-dynamic";
+
 // GET /api/reports/financial - Generate comprehensive financial report
 export async function GET(req: NextRequest) {
   try {

@@ -1,6 +1,6 @@
 # Repository instructions for coding agents
 
-Read this file before changing code. For a detailed module map and workflows, see [`docs/CODEBASE_GUIDE.md`](docs/CODEBASE_GUIDE.md). The [README](README.md) and [documentation index](docs/README.md) are the entry points for setup and project guides.
+Read this file before changing code. For a detailed module map and workflows, see [`docs/CODEBASE_GUIDE.md`](docs/CODEBASE_GUIDE.md); for persistence ownership and schema invariants, see [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md). The [README](README.md) and [documentation index](docs/README.md) are the entry points for setup and project guides.
 
 ## Environment and data safety
 

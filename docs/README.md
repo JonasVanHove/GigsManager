@@ -7,6 +7,7 @@ Use the guides below as the entry point to GigsManager documentation. For curren
 - [User guide](USER_GUIDE.md) — common workflows in the dashboard, bands, repertoire, and Stage Mode.
 - [Architecture overview](ARCHITECTURE.md) — major application layers, authentication, data, and offline behavior.
 - [Codebase guide](CODEBASE_GUIDE.md) — source map, reusable domain modules, testing, and change recipes for contributors and agents.
+- [Data model guide](DATA_MODEL.md) — core persistence relationships, financial invariants, and schema caveats.
 - [Agent instructions](../AGENTS.md) — repository-specific workflow and safety notes for coding agents.
 - [Deployment runbook](../DEPLOYMENT.md) — production setup for Supabase, Vercel, and Netlify.
 - [Release process](../RELEASE_PROCESS.md) — checks and side effects of the version/release scripts.

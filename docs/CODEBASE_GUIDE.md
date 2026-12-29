@@ -8,13 +8,14 @@ Use this guide to find the implementation behind a feature and choose the right 
 | --- | --- |
 | Find page and API entry points | `src/app` |
 | Find dashboard navigation, shared state, or tab composition | `src/components/Dashboard.tsx` |
-| Change core gig financial math | `src/lib/calculations.ts` and `test/gig-financials.test.ts` |
+| Change gig financial math | `src/lib/calculations.ts`, `src/lib/financials.ts`, and `test/gig-financials.test.ts` |
 | Change dashboard aggregates | `src/lib/dashboard-financials.ts` and `test/dashboard-financials.test.ts` |
 | Change access to bands or shared gigs | `src/lib/api-auth.ts`, `src/lib/band-access.ts`, `src/lib/band-sharing.ts`, and the corresponding band tests |
 | Change setlist import, ordering, or stage flow | `src/lib/setlist-*`, `src/lib/stage-mode.ts`, and the related tests under `test/` and `e2e/` |
 | Change offline pinning or caching | `src/lib/offline`, `src/lib/pwa.ts`, and `public/sw.js` |
 | Change translations | `src/locales/en.json`, `src/locales/nl.json`; landing copy also uses `src/lib/landing-i18n.ts` |
 | Change a database model | `prisma/schema.prisma`, then a migration under `prisma/migrations` |
+| Understand model ownership and relationships | [`DATA_MODEL.md`](DATA_MODEL.md) and `prisma/schema.prisma` |
 | Find the API contract | Run the app and open `/docs` or `/api/openapi` |
 
 ## Repository map
@@ -79,7 +80,8 @@ Some older route handlers implement authentication locally. When changing one, i
 
 | Module | Responsibility |
 | --- | --- |
-| `src/lib/calculations.ts` | Per-gig fee distribution, bonuses, advances, earnings, and amounts owed |
+| `src/lib/calculations.ts` | Per-gig manager earnings, bonuses, advances, and amounts owed |
+| `src/lib/financials.ts` | Gig expenses, net profit, and payout distribution across members |
 | `src/lib/dashboard-financials.ts` | Totals and pending-payment aggregation for the dashboard |
 | `src/lib/gig-filters.ts` | Shared gig filtering logic |
 | `src/lib/api-tokens.ts` | API-token recognition and account resolution |
@@ -107,6 +109,7 @@ The app renders with Next.js on the server and hydrates in the browser. Do not d
 ## Data and persistence
 
 - PostgreSQL is the source of truth for application records. Prisma schema changes belong in `prisma/schema.prisma` and a migration.
+- See [`DATA_MODEL.md`](DATA_MODEL.md) for ownership, relation, cascade, and financial-field invariants. Some join tables are accessed with raw SQL and are not represented as Prisma relations.
 - Runtime Prisma connections use `DATABASE_URL`; `prisma.config.ts` reads `DIRECT_URL` for CLI operations.
 - Supabase Auth manages user sign-in; Supabase Storage hosts supported uploaded files.
 - `src/lib/env.ts` documents validated server variables. `NEXT_PUBLIC_*` values are browser-visible, not secrets.

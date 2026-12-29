@@ -118,7 +118,7 @@ The full E2E setup and safety requirements are documented in [`e2e/README.md`](e
 - **Offline and installability:** the PWA manifest and service worker live in `public`; offline pinning and local persistence are implemented under `src/lib/offline`.
 - **Database:** Prisma schema and committed migrations are in `prisma`.
 
-See the [user guide](docs/USER_GUIDE.md), [codebase guide](docs/CODEBASE_GUIDE.md), [documentation index](docs/README.md), and [architecture overview](docs/ARCHITECTURE.md) for more detail. Repository-specific coding-agent instructions are in [`AGENTS.md`](AGENTS.md).
+See the [user guide](docs/USER_GUIDE.md), [codebase guide](docs/CODEBASE_GUIDE.md), [data model guide](docs/DATA_MODEL.md), [documentation index](docs/README.md), and [architecture overview](docs/ARCHITECTURE.md) for more detail. Repository-specific coding-agent instructions are in [`AGENTS.md`](AGENTS.md).
 
 ## Deployment and releases
 

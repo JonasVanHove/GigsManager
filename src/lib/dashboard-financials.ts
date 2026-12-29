@@ -27,6 +27,7 @@ export function summarizeDashboardFinancials<T extends {
   claimTechnicalFee: boolean;
   technicalFeeClaimAmount: number | null;
 }>(gigs: T[]): DashboardSummaryLike {
+  const pendingByBand = new Map<string, DashboardSummaryLike["pendingByBand"][number]>();
   const result = gigs.reduce(
     (acc, g) => {
       const c = calculateGigFinancials(
@@ -57,12 +58,12 @@ export function summarizeDashboardFinancials<T extends {
         const bandName = g.performers || "Unknown";
         const totalGigValue = c.totalReceived;
         const pendingAmount = Math.max(0, totalGigValue - g.advanceReceivedByManager);
-        const existing = acc.pendingByBand.find((b) => b.band === bandName);
+        const existing = pendingByBand.get(bandName);
         if (existing) {
           existing.amount += pendingAmount;
           existing.count += 1;
         } else {
-          acc.pendingByBand.push({
+          pendingByBand.set(bandName, {
             band: bandName,
             amount: pendingAmount,
             count: 1,
@@ -86,5 +87,6 @@ export function summarizeDashboardFinancials<T extends {
     } as DashboardSummaryLike
   );
 
+  result.pendingByBand = Array.from(pendingByBand.values());
   return result;
 }

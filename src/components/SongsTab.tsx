@@ -151,17 +151,14 @@ export default function SongsTab() {
     setLoading(true);
     try {
       const token = await getAccessToken();
-      console.log('[DEBUG SongsTab] Fetching songs with attachments...');
       const res = await fetch("/api/songs?includeAttachments=true", {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
       if (!res.ok) throw new Error("Failed to load songs");
       const data = (await res.json()) as SongRecord[];
-      console.log('[DEBUG SongsTab] Received songs data:', data.length, data);
-      console.log('[DEBUG SongsTab] Songs with attachments:', data.filter(s => s.attachments && s.attachments.length > 0).map(s => ({ id: s.id, title: s.title, attachmentsCount: s.attachments?.length })));
       setSongs(Array.isArray(data) ? data : []);
     } catch (error: any) {
-      console.error('[DEBUG SongsTab] Error fetching songs:', error);
+      console.error("Error fetching songs:", error);
       toast.error(error?.message || "Failed to fetch songs");
     } finally {
       setLoading(false);
@@ -852,7 +849,6 @@ export default function SongsTab() {
 
                   {(() => {
                     if (song.attachments && song.attachments.length > 0) {
-                      console.log('[DEBUG SongsTab] Rendering attachments for song:', song.title, song.attachments.length, song.attachments);
                       return (
                         <div className="mt-3 flex gap-2.5 overflow-x-auto pb-1">
                           {song.attachments.map((attachment, aIdx) => (

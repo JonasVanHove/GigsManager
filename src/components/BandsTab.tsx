@@ -242,13 +242,11 @@ export default function BandsTab() {
       const ext = file.name.split(".").pop() || "png";
       const fileName = `band-logo-${Date.now()}-${crypto.randomUUID()}.${ext}`;
       
-      console.log("Uploading logo to Supabase songs bucket:", fileName);
-      const { error, data } = await supabaseClient.storage.from("songs").upload(fileName, file, { upsert: true });
+      const { error } = await supabaseClient.storage.from("songs").upload(fileName, file, { upsert: true });
       
       if (error) {
         console.error("Supabase upload error:", error);
         // Fallback to base64 data URL if Supabase upload fails
-        console.log("Using fallback base64 encoding");
         const fallbackUrl = await readAsDataUrl(file);
         setLogoPreview(fallbackUrl);
         setFormData({ ...formData, logoUrl: fallbackUrl });
@@ -256,9 +254,7 @@ export default function BandsTab() {
         return;
       }
       
-      console.log("Upload successful:", data);
       const { data: publicUrlData } = supabaseClient.storage.from("songs").getPublicUrl(fileName);
-      console.log("Public URL:", publicUrlData.publicUrl);
       setLogoPreview(publicUrlData.publicUrl);
       setFormData({ ...formData, logoUrl: publicUrlData.publicUrl });
     } catch (error: any) {

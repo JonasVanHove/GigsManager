@@ -368,10 +368,6 @@ export default function CalendarView({ fmtCurrency, onEditGig, gigs: preloadedGi
 
           const passes = gigDate >= start && gigDate <= end;
 
-          if (process.env.NODE_ENV === "development" && dateRangeFilter !== "all") {
-            console.debug(`[Filter] gig: ${gigDateStr.substring(0, 10)}, range: ${dateRangeFilter}, start: ${start.toISOString().substring(0,10)}, end: ${end.toISOString().substring(0,10)}, pass: ${passes}`);
-          }
-
           return passes;
         } catch (error) {
           console.error(`[isInDateRange] Error parsing gig date: ${gigDateStr}`, error);

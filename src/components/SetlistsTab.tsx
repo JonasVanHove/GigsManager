@@ -682,20 +682,18 @@ export default function SetlistsTab() {
       const token = await getAccessToken();
       if (!token) return;
       
-      console.log('[DEBUG SetlistsTab] Loading attachments for item:', itemId);
       const response = await fetch(`/api/setlist-items/${itemId}/attachments`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       
       if (response.ok) {
         const attachments = await response.json();
-        console.log('[DEBUG SetlistsTab] Loaded attachments for item:', itemId, attachments.length, attachments);
         setItemAttachments(prev => new Map(prev).set(itemId, attachments));
       } else {
-        console.error('[DEBUG SetlistsTab] Failed to load attachments for item:', itemId, response.status);
+        console.error("Failed to load setlist item attachments:", itemId, response.status);
       }
     } catch (error) {
-      console.error('[DEBUG SetlistsTab] Failed to load attachments:', error);
+      console.error("Failed to load setlist item attachments:", error);
     }
   }, [getAccessToken]);
 
@@ -1009,7 +1007,6 @@ export default function SetlistsTab() {
   // Load attachments for items in the currently selected setlist
   useEffect(() => {
     if (draft && draft.items.length > 0) {
-      console.log('[DEBUG SetlistsTab] Loading attachments for setlist items:', draft.items.length);
       draft.items.forEach(item => {
         loadItemAttachments(item.id);
       });
@@ -2116,7 +2113,6 @@ export default function SetlistsTab() {
               <div className="flex flex-wrap gap-2">
                 {(() => {
                   const attachments = itemAttachments.get(item.id);
-                  console.log('[DEBUG SetlistsTab] Rendering attachments for item:', item.id, attachments?.length, attachments);
                   return attachments?.map((att) => {
                     const isOwn = att.userId === session?.user?.id;
                     const sharingScope: string = att.sharingScope || 'private';

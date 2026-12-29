@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icons } from "./Icons";
+import { useModalLock } from "@/hooks/useModalLock";
+import { getHorizontalSwipeDirection } from "@/lib/gesture-utils";
 
 type Attachment = {
   id: string;
@@ -53,6 +55,7 @@ export default function FullscreenMediaViewer({ isOpen, attachments, index, titl
   const scaleRef = useRef(1);
   useEffect(() => { scaleRef.current = scale; }, [scale]);
   const pinchStateRef = useRef<{ startDist: number; startScale: number } | null>(null);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const dragStateRef = useRef<{ startX: number; startY: number; baseX: number; baseY: number; pointerId: number } | null>(null);
   const dragOccurredRef = useRef(false);
   // window.setTimeout returns a number in the browser DOM lib; keep the
@@ -60,6 +63,7 @@ export default function FullscreenMediaViewer({ isOpen, attachments, index, titl
   const dragTimerRef = useRef<number | null>(null);
   const currentAttachmentRef = useRef<Attachment | null>(null);
   const offsetRef = useRef({ x: 0, y: 0 });
+  useModalLock({ isOpen, preventEscapeClose: true });
   useEffect(() => { offsetRef.current = offset; }, [offset]);
   const attachmentNow = attachments[index] ?? null;
   // Mirror into a ref in an effect (never assign during render) so native
@@ -212,7 +216,16 @@ export default function FullscreenMediaViewer({ isOpen, attachments, index, titl
     }
   };
   const onTouchStart = (e: React.TouchEvent) => {
-    if (!imageAttachment || e.touches.length !== 2) return;
+    if (!imageAttachment) return;
+    if (e.touches.length === 1 && scaleRef.current <= MIN_SCALE) {
+      swipeStartRef.current = {
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY,
+      };
+      return;
+    }
+    if (e.touches.length !== 2) return;
+    swipeStartRef.current = null;
     // Cancel any in-progress single-finger drag so the pinch starts clean.
     dragStateRef.current = null;
     const [a, b] = [e.touches[0], e.touches[1]];
@@ -230,7 +243,17 @@ export default function FullscreenMediaViewer({ isOpen, attachments, index, titl
     const ratio = Math.min(4, Math.max(0.25, nextDist / pinch.startDist));
     setScale(clampScale(pinch.startScale * ratio));
   };
-  const onTouchEnd = () => {
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const swipeStart = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (swipeStart && e.changedTouches.length && scaleRef.current <= MIN_SCALE) {
+      const direction = getHorizontalSwipeDirection(swipeStart, {
+        x: e.changedTouches[0].clientX,
+        y: e.changedTouches[0].clientY,
+      });
+      if (direction === "left") onNext();
+      if (direction === "right") onPrev();
+    }
     pinchStateRef.current = null;
   };
 

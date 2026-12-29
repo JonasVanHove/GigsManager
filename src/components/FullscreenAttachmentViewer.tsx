@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import type { Attachment } from '@/lib/concert-mode';
 import { preloadImage } from '@/lib/concert-mode';
+import { getHorizontalSwipeDirection } from '@/lib/gesture-utils';
 import type { CSSProperties } from 'react';
+import { useModalLock } from '@/hooks/useModalLock';
 
 interface FullscreenAttachmentViewerProps {
   isOpen: boolean;
@@ -51,8 +53,14 @@ export function FullscreenAttachmentViewer({
 }: FullscreenAttachmentViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const touchStartRef = useRef<{
+    x: number;
+    y: number;
+    target: EventTarget | null;
+  } | null>(null);
   const [displayIndex, setDisplayIndex] = useState(currentIndex);
+
+  useModalLock({ isOpen, preventEscapeClose: true });
 
   // Sync with external index changes
   useEffect(() => {
@@ -95,36 +103,45 @@ export function FullscreenAttachmentViewer({
       touchStartRef.current = {
         x: e.touches[0].clientX,
         y: e.touches[0].clientY,
+        target: e.target,
       };
+    } else {
+      touchStartRef.current = null;
     }
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (!touchStartRef.current || !e.changedTouches.length) return;
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || !e.changedTouches.length) return;
 
     const endX = e.changedTouches[0].clientX;
     const endY = e.changedTouches[0].clientY;
-    const diffX = endX - touchStartRef.current.x;
-    const diffY = endY - touchStartRef.current.y;
+    const startedOnControl =
+      start.target instanceof Element &&
+      Boolean(start.target.closest("button, a, input, textarea, select, iframe, [role='button']"));
+    if (startedOnControl) return;
 
-    // Horizontal swipe (> 50px)
-    if (Math.abs(diffX) > 50 && Math.abs(diffY) < 50) {
-      if (diffX > 0 && onPrev) {
-        // Swipe right = prev
-        onPrev();
-        const prevIndex = (displayIndex - 1 + attachments.length) % attachments.length;
-        setDisplayIndex(prevIndex);
-        onIndexChange?.(prevIndex);
-      } else if (diffX < 0 && onNext) {
-        // Swipe left = next
-        onNext();
-        const nextIndex = (displayIndex + 1) % attachments.length;
-        setDisplayIndex(nextIndex);
-        onIndexChange?.(nextIndex);
-      }
+    const direction = getHorizontalSwipeDirection(start, {
+      x: endX,
+      y: endY,
+    });
+
+    if (direction === "right" && onPrev) {
+      onPrev();
+      const prevIndex = (displayIndex - 1 + attachments.length) % attachments.length;
+      setDisplayIndex(prevIndex);
+      onIndexChange?.(prevIndex);
+    } else if (direction === "left" && onNext) {
+      onNext();
+      const nextIndex = (displayIndex + 1) % attachments.length;
+      setDisplayIndex(nextIndex);
+      onIndexChange?.(nextIndex);
     }
 
     // Tap to close (small movement)
+    const diffX = endX - start.x;
+    const diffY = endY - start.y;
     if (Math.abs(diffX) < 10 && Math.abs(diffY) < 10) {
       onClose();
     }
@@ -164,6 +181,9 @@ export function FullscreenAttachmentViewer({
       className={`fixed inset-0 z-50 flex flex-col bg-black/95 backdrop-blur-sm ${className}`.trim()}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
+      onTouchCancel={() => {
+        touchStartRef.current = null;
+      }}
       style={style}
     >
       {/* Header with title and counter */}

@@ -19,6 +19,7 @@ import { DashboardSummary as DashboardSummaryComponent } from "./DashboardSummar
 import NotificationCenter from "./NotificationCenter";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useTranslation } from "react-i18next";
+import { isEditableKeyboardTarget, matchesKeyboardShortcut } from "@/lib/keyboard-shortcuts";
 
 import LoadingSpinner, { CardSkeleton } from "./LoadingSpinner";
 import { useOnlineStatus } from "@/lib/offline/hooks";
@@ -1227,15 +1228,15 @@ export default function Dashboard() {
     [getAccessToken, fetchGigs, t, toast]
   );
 
-  const handleExpandAll = () => {
+  const handleExpandAll = useCallback(() => {
     setGlobalExpandState(true);
     toast.info("Expanded all performances");
-  };
+  }, [toast]);
 
-  const handleCollapseAll = () => {
+  const handleCollapseAll = useCallback(() => {
     setGlobalExpandState(false);
     toast.info("Collapsed all performances");
-  };
+  }, [toast]);
 
   const getDownloadFilename = (
     contentDisposition: string | null,
@@ -1328,13 +1329,68 @@ export default function Dashboard() {
   };
 
   // Keyboard shortcuts
-  const shortcuts = [
-    {
-      keys: ["n"],
-      description: "New performance",
-      action: () => setShowForm(true),
-    },
-  ];
+  const shortcuts = useMemo(
+    () => [
+      {
+        keys: ["n"],
+        description: "New performance",
+        action: () => setShowForm(true),
+      },
+    ],
+    []
+  );
+
+  useEffect(() => {
+    if (!session?.user) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.repeat ||
+        showKeyboardShortcuts ||
+        isEditableKeyboardTarget(event.target)
+      ) {
+        return;
+      }
+
+      const modalIsOpen =
+        document.body.classList.contains("modal-open") ||
+        document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
+      if (
+        event.key === "?" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !modalIsOpen
+      ) {
+        event.preventDefault();
+        setShowKeyboardShortcuts(true);
+        return;
+      }
+      if (modalIsOpen) return;
+
+      const registeredShortcuts = [...shortcuts];
+      if (activeTab === "gigs") {
+        registeredShortcuts.push(
+          { keys: ["e"], description: "Expand all", action: handleExpandAll },
+          { keys: ["c"], description: "Collapse all", action: handleCollapseAll }
+        );
+      }
+      const isApplePlatform = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+
+      for (const shortcut of registeredShortcuts) {
+        if (matchesKeyboardShortcut(event, shortcut.keys, isApplePlatform)) {
+          event.preventDefault();
+          shortcut.action();
+          break;
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeTab, handleExpandAll, handleCollapseAll, shortcuts, showKeyboardShortcuts, session?.user]);
 
   // -- Summary calculation ----------------------------------------------------
 
@@ -2200,14 +2256,14 @@ export default function Dashboard() {
                               <div className="flex gap-1">
                                 <button
                                   onClick={handleExpandAll}
-                                  title="Expand all (Cmd+E)"
+                                  title="Expand all (E)"
                                   className="rounded p-1 text-slate-500 transition hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-300 text-xs"
                                 >
                                   <Icons.ChevronUp className="h-4 w-4" />
                                 </button>
                                 <button
                                   onClick={handleCollapseAll}
-                                  title="Collapse all (Cmd+C)"
+                                  title="Collapse all (C)"
                                   className="rounded p-1 text-slate-500 transition hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-300 text-xs"
                                 >
                                   <Icons.ChevronDown className="h-4 w-4" />
@@ -2294,14 +2350,14 @@ export default function Dashboard() {
                               <div className="flex gap-1">
                                 <button
                                   onClick={handleExpandAll}
-                                  title="Expand all (Cmd+E)"
+                                  title="Expand all (E)"
                                   className="rounded p-1 text-slate-500 transition hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-300 text-xs"
                                 >
                                   <Icons.ChevronUp className="h-4 w-4" />
                                 </button>
                                 <button
                                   onClick={handleCollapseAll}
-                                  title="Collapse all (Cmd+C)"
+                                  title="Collapse all (C)"
                                   className="rounded p-1 text-slate-500 transition hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-300 text-xs"
                                 >
                                   <Icons.ChevronDown className="h-4 w-4" />
@@ -2492,8 +2548,8 @@ export default function Dashboard() {
         <Suspense fallback={null}>
           <KeyboardShortcuts
             shortcuts={shortcuts}
-            onExpandAll={handleExpandAll}
-            onCollapseAll={handleCollapseAll}
+            onExpandAll={activeTab === "gigs" ? handleExpandAll : undefined}
+            onCollapseAll={activeTab === "gigs" ? handleCollapseAll : undefined}
             isOpen={showKeyboardShortcuts}
             onClose={() => setShowKeyboardShortcuts(false)}
           />

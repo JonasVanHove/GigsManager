@@ -6,6 +6,8 @@ import { useAuth } from "./AuthProvider";
 import { useImmersiveMode } from "@/lib/use-immersive-mode";
 import { useWakeLock } from "@/lib/use-mobile-features";
 import { pinStageKit } from "@/lib/pwa";
+import { getHorizontalSwipeDirection } from "@/lib/gesture-utils";
+import { useModalLock } from "@/hooks/useModalLock";
 import {
   computeStageTiming,
   findTuningAlerts,
@@ -50,6 +52,7 @@ const COPY = {
     wakeLock: "Scherm blijft aan",
     retune: "Herstem",
     overrun: "Over de tijd",
+    navigationHint: "← / → navigeren · Spatie volgende · Esc sluiten · Veeg om te wisselen",
   },
   en: {
     attendance: "Attendance",
@@ -66,6 +69,7 @@ const COPY = {
     wakeLock: "Screen stays on",
     retune: "Retune",
     overrun: "Over time",
+    navigationHint: "← / → navigate · Space next · Esc close · Swipe to change",
   },
 } as const;
 
@@ -99,6 +103,9 @@ export default function StageMode({
   const startedAtRef = useRef<number>(Date.now());
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   const activeRowRef = useRef<HTMLLIElement | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  useModalLock({ preventEscapeClose: true });
 
   const copy = isDutch ? COPY.nl : COPY.en;
   // Hoisted to a primitive so the fetch effect depends on the string itself
@@ -217,6 +224,32 @@ const releaseWakeLock = useCallback(async () => {
     [goTo, items, activeIndex]
   );
 
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+
+    touchStartRef.current = {
+      x: event.touches[0].clientX,
+      y: event.touches[0].clientY,
+    };
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch) return;
+
+    const direction = getHorizontalSwipeDirection(start, {
+      x: touch.clientX,
+      y: touch.clientY,
+    });
+    if (direction === "left") goNext();
+    if (direction === "right") goPrev();
+  };
+
   // Keep the active row in view when navigating from the transport controls.
   useEffect(() => {
     activeRowRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -239,7 +272,14 @@ const releaseWakeLock = useCallback(async () => {
       if (event.key === "Escape") {
         event.preventDefault();
         void closeStage();
-      } else if (event.key === "ArrowRight" || event.key === " ") {
+        return;
+      }
+
+      const target = event.target instanceof Element ? event.target : null;
+      const focusedControl = target?.closest("button, a, input, textarea, select, [role='button']");
+      if (focusedControl && event.key === " ") return;
+
+      if (event.key === "ArrowRight" || event.key === " ") {
         event.preventDefault();
         goNext();
       } else if (event.key === "ArrowLeft") {
@@ -284,7 +324,12 @@ const releaseWakeLock = useCallback(async () => {
     <div
       data-testid="stage-mode"
       data-gig-id={gigId}
-      className="fixed inset-0 z-[9999] flex flex-col bg-neutral-950 text-white"
+      className="fixed inset-0 z-[9999] flex flex-col touch-pan-y bg-neutral-950 text-white"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={() => {
+        touchStartRef.current = null;
+      }}
     >
       {/* Header: who, where, how long. */}
       <header className="flex shrink-0 flex-wrap items-start justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-8">
@@ -527,6 +572,9 @@ const releaseWakeLock = useCallback(async () => {
             </span>
           )}
         </div>
+        <p data-testid="stage-controls-hint" className="mt-2 text-center text-xs text-slate-500">
+          {copy.navigationHint}
+        </p>
       </footer>
     </div>,
     document.body

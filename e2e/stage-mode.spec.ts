@@ -84,6 +84,35 @@ test.describe('Stage Mode', () => {
     await tab.close();
   });
 
+  test('navigates with arrow keys and horizontal swipes', async ({ page }) => {
+    const tab = await openStageFromGigCard(page);
+
+    await tab.keyboard.press('ArrowRight');
+    await expect(tab.getByTestId('stage-item-1')).toHaveAttribute('data-active', 'true');
+
+    await tab.evaluate(() => {
+      const stage = document.querySelector<HTMLElement>('[data-testid="stage-mode"]');
+      if (!stage) throw new Error('Stage Mode is not mounted');
+
+      const dispatchTouch = (type: string, touches: object[], changedTouches: object[]) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperties(event, {
+          touches: { value: touches },
+          changedTouches: { value: changedTouches },
+        });
+        stage.dispatchEvent(event);
+      };
+
+      const start = { clientX: 240, clientY: 180 };
+      const end = { clientX: 150, clientY: 188 };
+      dispatchTouch('touchstart', [start], [start]);
+      dispatchTouch('touchend', [], [end]);
+    });
+
+    await expect(tab.getByTestId('stage-item-2')).toHaveAttribute('data-active', 'true');
+    await tab.close();
+  });
+
   test('jumps straight to a song on tap', async ({ page }) => {
     const tab = await openStageFromGigCard(page);
 
